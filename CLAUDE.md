@@ -26,8 +26,9 @@ before driving the app.
 
 - `src/KommasKorrektus.Core`: no web dependencies. Diff engine (`Diff/`), DOCX and PDF reading / writing (`Documents/`), the page view
   renderer DOCX -> HTML (`Documents/Layout/`),
-  invoice maths, PDF, ZUGFeRD, XRechnung (`Billing/`), TOTP and password hashing (`Security/`), text metrics (`Writing/`)
-- `src/KommasKorrektus`: the web app. `Pages/<Area>/` (Razor Pages), `Services/`, `Controls/` (tag helpers `kk-*`), `UiKit/` (table,
+  invoice maths, PDF, ZUGFeRD, XRechnung (`Billing/`), TOTP and password hashing (`Security/`), text metrics (`Writing/`), the contract
+  with the desktop app (`Desktop/`)
+- `src/KommasKorrektus`: the web app. `Pages/<Area>/` (Razor Pages), `Services/` (`Services/Desktop/`: the device API of the desktop app, `/api/desktop/v1`), `Controls/` (tag helpers `kk-*`), `UiKit/` (table,
   toolbar, pager, shell), `Data/` (EF model, migrations), `Storage/` (volume and SMB), `wwwroot/` (css, js, the MatDesign toolkit in `ui/`)
 - `tests/KommasKorrektus.Tests`: `Core/` unit tests, `Web/` unit tests, `Integration/` (real app against PostgreSQL / Samba)
 - `src/KommasKorrektus.Desktop.Core`, `src/KommasKorrektus.Desktop`, `tests/KommasKorrektus.Desktop.Tests`, `desktop/` (branding, tools,
@@ -105,7 +106,7 @@ OTA updates, autostart, tray, self test, snapshots, CI) comes from the Thix apps
 
 ```powershell
 dotnet build KommasKorrektus.Desktop.slnx                     # 0 warnings, 0 errors (net10.0-windows10.0.19041.0 on Windows, net10.0 elsewhere)
-dotnet test tests/KommasKorrektus.Desktop.Tests                # CoreTests, SyncTests (FakeCloud), PlatformTests, UiTests (headless, the snapshots too)
+dotnet test tests/KommasKorrektus.Desktop.Tests                # CoreTests, SyncTests (FakeCloud), WebSyncTests (FakeWeb), PlatformTests, UiTests (headless, the snapshots too)
 dotnet run --project src/KommasKorrektus.Desktop -- --snapshot <folder>   # every window light and dark (docs/images/desktop has a choice)
 cd desktop/tools; npm install; node render-icons.js             # the logo (desktop/branding/*.svg) into png, ico and the app's Assets
 node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the MatCloud contract again (app id "komma", contract >= 1.11.0)
@@ -113,8 +114,22 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
 
 - **Standalone first**: everything of the text works without network. **MatCloud** (the cloud of the Thix apps, sibling repo `../MatCloud`,
   app id `komma`, the general sync) keeps projects, documents, versions, remarks and the original files (in `FilePart`s of 1 MB, base64)
-  the same on every device. **The website** (`AppSettings.WebAddress`, `WebLinks`) is only linked: customers, time, offers, invoices,
-  share links and the portal are the web app's; the desktop app has no API to it yet.
+  the same on every device. **The website** (`AppSettings.WebAddress`, `WebLinks`): customers, offers, invoices, share links and the
+  portal are the web app's (the app opens its pages); a project **linked** with a project there is synced (next bullet).
+- **Website sync** (`WebSyncService`, `WebClient`; the web side is `Services/Desktop/` + `Pages/Account/Desktop`; both use
+  `Core/Desktop/DesktopContract.cs`, **change the contract on both sides**). Sign-in like MatCloud's in the browser: a code confirmed by a
+  signed-in staff user, then a bearer device token (web: SHA-256 hash in `DesktopDevice`, acts as that user via `ICurrentUser.RunAs`;
+  desktop: `TokenStore`). **Version numbers are the keys**: PUT version n = the next one, the open one again or the same text (else 409
+  with the head); the desktop keeps per document the state of the last sync (`WebSyncedVersion/Hash/Closed`) and decides who changed.
+  Both changed: its own versions move aside (numbers ≥ 1 000 000, `RefreshLatest` ignores them), the website's go in, its own follow as
+  "Konflikt (Computer)" and are pushed. Documents carry a `ClientId` (the desktop id: sending one twice makes one), remarks and time
+  blocks too. **One computer syncs a project** (`Project.WebSyncDevice` = `AppSettings.InstallId` of the one that linked it), the
+  others get it through MatCloud – two signed-in computers would otherwise make every document twice. Unlinking keeps the links of
+  the documents (`WebLinkedProjectId`): linking the same project again goes on. **`DataGate`** (one lock) is taken by every business
+  function that changes data and by the sync around its writes; the network is never called under it, and after a call the sync looks
+  again (the editor may have saved meanwhile). `TimeTracker` makes the working time of the editor (`TimeBlock`, synced by MatCloud,
+  sent once per change of `Seconds`). Tests: `WebSyncTests` against `FakeWeb` (the version rules copied from `DesktopSyncService`),
+  the web side in `Integration/DesktopApiTests`.
 - **Same rules as the web app**: versions are passes (`DocumentService.SaveText` into the version in work, `ClosePass`, a customer's file
   is a version of its own = the next round, `Restore` makes a new version); the editor fixes the version it compares with when it opens a
   text (`DocumentService.ReferenceOf`) and moves it only on *Durchgang abschließen*. The check is `Core/Writing/ProofCheck.cs`, a port of

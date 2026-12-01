@@ -116,6 +116,7 @@ public partial class App : Application
         _trayIcon = new TrayIcon(this);
 
         SyncService.Start();
+        WebSyncService.Start();
         _ = ConnectFromLauncherAsync();
 
         // After an update asked for in the window (or with the window open) the window comes back, even though the restart says "--tray".
@@ -156,9 +157,31 @@ public partial class App : Application
             if (availability.IsAvailable)
             {
                 SyncService.Kick();
+                WebSyncService.Kick();
             }
         };
-        NetworkChange.NetworkAddressChanged += (_, _) => SyncService.Kick();
+        NetworkChange.NetworkAddressChanged += (_, _) =>
+        {
+            SyncService.Kick();
+            WebSyncService.Kick();
+        };
+
+        WebSyncService.StatusChanged += (_, status) =>
+        {
+            if (status.State == WebState.SignedOut)
+            {
+                Ui.Post(() => _trayIcon?.ShowNotification("Website", status.Message, isWarning: true, navigate: window => window.ShowSettings(Pages.SettingsPage.WebTab)));
+            }
+        };
+
+        // a change here (not one that came from the cloud or the website) goes to the website soon
+        DataEvents.Changed += (_, change) =>
+        {
+            if (!change.IsRemote)
+            {
+                WebSyncService.Kick();
+            }
+        };
 
         SyncService.StatusChanged += (_, status) =>
         {
@@ -230,7 +253,9 @@ public partial class App : Application
         }
 
         Step("save the open text", () => _mainWindow?.SaveAll());
+        Step("time", TimeTracker.Flush);
         Step("sync", SyncService.Stop);
+        Step("web sync", WebSyncService.Stop);
         Step("tray icon", () => _trayIcon?.Dispose());
         if (_mainWindow is not null)
         {

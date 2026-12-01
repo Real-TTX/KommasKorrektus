@@ -32,8 +32,12 @@ public static class SettingsService
     {
         AccessPolicy.EnsureConfigurationEditable();
         var current = SettingsStore.Read();
-        var next = change(current) with { Cloud = current.Cloud };
+        var next = change(current) with { Cloud = current.Cloud, Web = current.Web, InstallId = current.InstallId };
         next = next with { WebAddress = NormalizeWebAddress(next.WebAddress), AuthorName = next.AuthorName.Trim() };
+        if (current.Web.IsConnected && next.WebAddress != current.Web.Address)
+        {
+            throw new BusinessException("Melde die Desktop-App zuerst von der Website ab, um die Adresse zu ändern.", nameof(AppSettings.WebAddress));
+        }
         Validate(next);
         return Save(_ => next);
     }
@@ -55,6 +59,15 @@ public static class SettingsService
             SampleOffered = next.SampleOffered,
             ChangeMarking = Enum.IsDefined(next.ChangeMarking) ? next.ChangeMarking : current.ChangeMarking,
         });
+    }
+
+    /// <summary>The id of this installation (made at the first call and kept in the settings).</summary>
+    public static Guid InstallId()
+    {
+        var current = SettingsStore.Read();
+        return current.InstallId != Guid.Empty
+            ? current.InstallId
+            : SettingsStore.Update(settings => settings.InstallId != Guid.Empty ? settings : settings with { InstallId = Guid.NewGuid() }).InstallId;
     }
 
     /// <summary>Remembers the document that is open in a project (opened again with the project).</summary>
@@ -90,6 +103,10 @@ public static class SettingsService
     }
 
     /// <summary>The cloud part (only <see cref="SyncService"/>).</summary>
+    /// <summary>The sign-in at the website and its address (only <see cref="WebSyncService"/>).</summary>
+    internal static AppSettings UpdateWeb(Func<AppSettings, AppSettings> change) =>
+        Save(settings => change(settings) is var next ? settings with { WebAddress = next.WebAddress, Web = next.Web } : settings);
+
     internal static AppSettings UpdateCloud(Func<CloudSettings, CloudSettings> change) =>
         Save(settings => settings with { Cloud = change(settings.Cloud) });
 

@@ -174,6 +174,8 @@ public sealed class EditorPage : UserControl, IWorkPage
         try
         {
             var result = DocumentService.SaveText(documentId, _baseNumber, _baseParagraphs, _editor.Paragraphs);
+            TimeTracker.Words(documentId, result.Delta);
+            TimeTracker.Flush();
             _baseNumber = result.Version.Number;
             _baseParagraphs = result.Version.Paragraphs;
             _isDirty = false;
@@ -687,6 +689,11 @@ public sealed class EditorPage : UserControl, IWorkPage
     {
         _textVersion++;
         _isDirty = true;
+        if (_documentId is { } edited && !_isReadOnly)
+        {
+            TimeTracker.Activity(edited);
+        }
+
         UpdateStatus();
         _analysisTimer.Stop();
         _analysisTimer.Start();
@@ -888,8 +895,20 @@ public sealed class EditorPage : UserControl, IWorkPage
             ? "Schreibgeschützt"
             : _isDirty
                 ? "Ungespeicherte Änderungen"
-                : _savedAt is { } saved ? $"Gespeichert {saved:HH:mm}" : "Gespeichert";
+                : (_savedAt is { } saved ? $"Gespeichert {saved:HH:mm}" : "Gespeichert") + WorkedToday();
         _closePassButton.IsEnabled = !_isReadOnly && (_isDirty || (_documentId is { } id && DocumentService.Get(id) is not null && DocumentService.Versions(id).LastOrDefault() is { IsClosed: false }));
+    }
+
+    /// <summary>" · heute 12 Min. 3 s am Text": the working time of today (asked only when the text is saved, not on every keystroke).</summary>
+    private string WorkedToday()
+    {
+        if (_documentId is not { } documentId || _projectId is not { } projectId)
+        {
+            return "";
+        }
+
+        var seconds = TimeTracker.TodaySeconds(documentId, projectId);
+        return seconds > 0 ? $" · heute {Ui.FormatDuration(TimeSpan.FromSeconds(seconds))} am Text" : "";
     }
 
     /// <summary>The paragraph of the caret and the numbers of the text (counted by the last analysis, so moving the caret costs nothing).</summary>

@@ -13,7 +13,11 @@ public sealed record ImportResult(Document Document, DocumentVersion Version, IR
 /// What a save did: the version the text is in now, whether it began a new version (the pass before was closed), and whether the text met a change made
 /// elsewhere meanwhile (then it went into a version of its own and nothing was lost).
 /// </summary>
-public sealed record SaveResult(DocumentVersion Version, bool IsNewVersion, bool IsConflict);
+public sealed record SaveResult(DocumentVersion Version, bool IsNewVersion, bool IsConflict)
+{
+    /// <summary>What this save changed against the text before it (words added, changed, removed: the working time counts them).</summary>
+    public DiffStats Delta { get; init; } = DiffStats.None;
+}
 
 /// <summary>
 /// The documents of a project and their versions – the same rules as the web app's DocumentService: the import of a file (Word, PDF, text), saving (a version
@@ -44,6 +48,7 @@ public static class DocumentService
     /// <summary>Reads a file and makes a document with its first version (the text as the author delivered it); a Word file is kept for the export.</summary>
     public static ImportResult Import(Guid projectId, string fileName, byte[] bytes, string? title = null, bool importRemarks = true)
     {
+        using var gate = DataGate.Enter();
         AccessGuard.EnsureWritable(projectId);
         var read = DocumentReader.Read(fileName, bytes, importRemarks);
         var now = AppClock.Stamp();
@@ -84,6 +89,7 @@ public static class DocumentService
     /// <summary>A document written here: its first version is the given text (pasted or empty).</summary>
     public static Document Create(Guid projectId, string title, string? text = null)
     {
+        using var gate = DataGate.Enter();
         AccessGuard.EnsureWritable(projectId);
         var cleanTitle = CleanTitle(title);
         var paragraphs = string.IsNullOrWhiteSpace(text) ? new List<string> { "" } : PlainTextReader.Read(text).Paragraphs.ToList();
@@ -117,6 +123,7 @@ public static class DocumentService
     /// </summary>
     public static ImportResult AddCustomerFile(Guid documentId, string fileName, byte[] bytes, string? label = null, bool importRemarks = true)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var read = DocumentReader.Read(fileName, bytes, importRemarks);
         var latest = Latest(documentId);
@@ -147,6 +154,7 @@ public static class DocumentService
 
     public static Document Update(Guid documentId, DocumentInput input)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var notes = (input.Notes ?? "").Trim();
         if (notes.Length > MaxNotesLength)
@@ -163,11 +171,18 @@ public static class DocumentService
     /// <summary>Deletes a document with its versions, remarks and files.</summary>
     public static void Delete(Guid documentId)
     {
-        var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
+        using var gate = DataGate.Enter();
+        var (document, project) = AccessGuard.EnsureDocumentWritable(documentId);
         var keepTombstones = SyncService.IsConnected;
         var when = AppClock.Stamp();
         KkStore.InTransaction(() =>
         {
+            // a document of the website goes there too (the sync deletes it with the next round)
+            if (document.WebDocumentId is { } webId && project.IsWebLinked)
+            {
+                KkStore.Save(project with { WebDeletedDocuments = [.. project.WebDeletedDocuments, webId], UpdateDate = when });
+            }
+
             foreach (var id in KkStore.ChildIds(EntityKind.Version, documentId))
             {
                 KkStore.Delete(EntityKind.Version, id, when, keepTombstones);
@@ -219,6 +234,7 @@ public static class DocumentService
     /// </summary>
     public static SaveResult SaveText(Guid documentId, int baseNumber, IReadOnlyList<string> baseParagraphs, IReadOnlyList<string> paragraphs)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var text = Normalize(paragraphs);
         var versions = Versions(documentId);
@@ -271,12 +287,13 @@ public static class DocumentService
         }
 
         Changed(EntityKind.Version, document.ProjectId, documentId);
-        return new SaveResult(saved, isNew, isConflict);
+        return new SaveResult(saved, isNew, isConflict) { Delta = DocumentDiff.Stats(DocumentDiff.Compare(latest.Paragraphs, text)) };
     }
 
     /// <summary>Closes the pass (the version being worked on): it keeps its text for good, the next change begins the next version.</summary>
     public static DocumentVersion ClosePass(Guid documentId, string? label = null, string? comment = null)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var latest = Latest(documentId);
         if (latest.IsClosed)
@@ -311,6 +328,7 @@ public static class DocumentService
     /// <summary>Puts an old version back: its text becomes a new version (nothing in between is lost). An open pass is closed first.</summary>
     public static DocumentVersion Restore(Guid documentId, int number)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var source = Version(documentId, number);
         var latest = Latest(documentId);
@@ -334,6 +352,7 @@ public static class DocumentService
     /// <summary>Gives a closed version a new name and remark.</summary>
     public static DocumentVersion Describe(Guid documentId, int number, string label, string comment)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var version = Version(documentId, number);
         var cleanComment = (comment ?? "").Trim();
@@ -399,7 +418,7 @@ public static class DocumentService
     internal static void RefreshLatest(Guid documentId)
     {
         var document = KkStore.Find<Document>(documentId);
-        var latest = KkStore.LoadChildren<DocumentVersion>(documentId).MaxBy(version => version.Number);
+        var latest = KkStore.LoadChildren<DocumentVersion>(documentId).Where(version => version.Number < 1_000_000).MaxBy(version => version.Number); // not the versions the web sync holds aside
         if (document is null || latest is null
             || (document.CurrentVersion == latest.Number && document.Words == latest.Words && document.Characters == latest.Characters))
         {

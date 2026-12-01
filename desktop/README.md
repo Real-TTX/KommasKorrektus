@@ -18,9 +18,10 @@ import, the Word export with tracked changes, the check).
 
 | | Desktop app (standalone) | + MatCloud (the cloud of the Thix apps) | + Website (KommasKorrektus on the server) |
 |---|---|---|---|
-| Projects, documents, versions, remarks, style sheet | ✔ on this computer | ✔ on every PC and Mac of the account | |
-| Import Word / PDF / text, editor, comparison, check, exports | ✔ | ✔ | |
-| Customers, working time, offers, invoices (ZUGFeRD / XRechnung) | | | ✔ (the desktop app opens its pages) |
+| Projects, documents, versions, remarks, style sheet | ✔ on this computer | ✔ on every PC and Mac of the account | ✔ a linked project: in both directions, automatically |
+| Import Word / PDF / text, editor, comparison, check, exports | ✔ | ✔ | the website has its own editor and exports |
+| Working time of the editor | ✔ recorded per document | ✔ | ✔ goes to the linked project (*Zeiterfassung*, the invoice) |
+| Customers, offers, invoices (ZUGFeRD / XRechnung) | | | ✔ (the desktop app opens its pages) |
 | Share links for authors, client portal, backups to a NAS | | | ✔ |
 
 - **Projekte**: a project per job (customer as text, status, deadline, standard page, description, notes) with its **style sheet**
@@ -41,7 +42,29 @@ import, the Word export with tracked changes, the check).
 - **Vergleich**: two versions word by word, as one text or side by side, only the changes or everything, with the numbers.
 - **Exportieren**: Word with tracked changes **in the author's own file** (formatting untouched, the open remarks as Word comments),
   clean Word, the PDF proof sheet, PDF side by side, clean PDF, text.
-- **Einstellungen**: Allgemein (autostart, appearance, the name written into Word), Editor, Prüfung (the rules), Website (its address
+- **Website** (*Einstellungen › Website*, *Projekt › Allgemein*): the app signs in at the website **in the browser** – it shows a code,
+  the editor confirms the same code there (*Mein Konto › Desktop-App*, administrators and staff only, never a client) and the app
+  gets a device token of its own (kept with DPAPI / in the Keychain; *Trennen* on the website or *Abmelden* here ends it). A project
+  of the app is then **linked** with a project of the website, and from then on both sides keep it the same, automatically and in
+  both directions:
+  - **documents** made on either side appear on the other with **all versions** and the **Word files** (the original, every file of
+    the customer); the version numbers are the keys, so version 3 is the same text on both sides. A pass closed on one side is closed
+    on the other. When the same document changed on **both** sides since the last sync, the website keeps its versions and this
+    computer's text follows as the next version (*Konflikt (Computer)*) – here and there; nothing is lost;
+  - **remarks** (written, changed, ticked off, deleted; the last change wins). Remarks of a customer (portal, share link) come along
+    but stay out of the Word export, as on the website;
+  - the **style sheet** is merged (entries are added on both sides, empty fields filled, nothing deleted);
+  - a document **deleted** on one side goes on the other – unless it changed there since; then it stays and goes back;
+  - the **working time** the editor records (a block starts with the first keystroke, pauses up to a minute count, a pause of five
+    minutes ends it; the words of each save) goes to the project there as working time of the editor, ready for the invoice.
+
+  The sync runs in the background (every 30 seconds, a few seconds after a change, at once after sleep or a network change); the
+  foot of the menu shows its state, *Einstellungen › Website* the account and *Jetzt abgleichen*. **One computer syncs a project**:
+  the one that linked it; the others get everything through MatCloud (two computers can never make the same document twice on the
+  website). *Über diesen Computer abgleichen* in the project form moves it. Ending the link keeps everything on both sides;
+  linking the same project again goes on where it stopped.
+- **Einstellungen**: Allgemein (autostart, appearance, the name written into Word), Editor, Prüfung (the rules), Website (the sign-in in
+  the browser, the account, *Jetzt abgleichen*, its address
   and links to customers, time, offers, invoices), Cloud (MatCloud sign-in in the browser or with a password), Updates, Erweitert.
   About is the version at the foot of the menu.
 
@@ -70,7 +93,7 @@ import, the Word export with tracked changes, the check).
 dotnet build KommasKorrektus.Desktop.slnx                       # 0 warnings, 0 errors
 dotnet run --project src/KommasKorrektus.Desktop                 # the app (data in %LocalAppData%\KommasKorrektus)
 $env:KOMMASKORREKTUS_DATA_DIR = "$env:TEMP\kk-dev"; dotnet run --project src/KommasKorrektus.Desktop   # an instance with its own data
-dotnet test tests/KommasKorrektus.Desktop.Tests                  # business layer, sync against an in-memory cloud, UI headless
+dotnet test tests/KommasKorrektus.Desktop.Tests                  # business layer, sync against an in-memory cloud and website, UI headless
 dotnet run --project src/KommasKorrektus.Desktop -- --snapshot docs/images/desktop-all   # every window in light and dark, without a screen
 ```
 
@@ -97,14 +120,16 @@ GitHub Actions must be enabled for the repository before a push builds anything 
 ```
 src/KommasKorrektus.Desktop.Core   no UI: Models (Project + StyleEntry, Document, DocumentVersion, Remark, StoredFile/FilePart, AppSettings),
                                    Business (static: AccessGuard, ProjectService, DocumentService, DocumentReader, FileService, RemarkService,
-                                   ExportService, CheckService + WebLinks, SampleProjects, SyncService + KkSyncItems, SettingsService,
+                                   ExportService, CheckService + WebLinks, SampleProjects, SyncService + KkSyncItems, WebSyncService +
+                                   TimeTracker + DataGate (the website), SettingsService,
                                    AccessPolicy, AutostartService, InstallService, InstallerOptions, UpdateService, MacAppBundle),
-                                   Infrastructure (KkStore = SQLite, SettingsStore, TokenStore, CloudClient, AppPaths, AppInfo, Log …),
+                                   Infrastructure (KkStore = SQLite, SettingsStore, TokenStore, CloudClient, WebClient, AppPaths, AppInfo, Log …),
                                    Platform (shell links, window activation, macOS), MatCloud/ (COPY of the contract, never edit)
 src/KommasKorrektus.Desktop        Avalonia: App, MainWindow, Pages (Projects + ProjectForm, Documents + DocumentForm, Editor, Compare,
                                    Export, Settings, About), Controls (ManuscriptEditor, ListFrame + PageParts, StyleSheetPanel, RemarkList,
                                    VersionList, ActionBar, InfoBar …), Tray, Setup, Dialogs, SelfTest, Snapshot, MatDesktop/ (COPY, never edit)
-tests/KommasKorrektus.Desktop.Tests CoreTests, SyncTests (FakeCloud), PlatformTests, UiTests
+tests/KommasKorrektus.Desktop.Tests CoreTests, SyncTests (FakeCloud), WebSyncTests (FakeWeb), PlatformTests, UiTests
+src/KommasKorrektus.Core/Desktop    DesktopContract: the device API between the website and the app (one file, both sides use it)
 desktop/branding, desktop/tools    the logo in its detail levels and the script that renders it (render-icons.js)
 scripts/package-macos.sh           KommasKorrektus.app, the update zip and the dmg
 ```

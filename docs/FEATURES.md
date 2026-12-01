@@ -24,6 +24,7 @@ Everything KommasKorrektus does, area by area. Names in *italics* are the labels
 | | |
 |---|---|
 | **Automatic** | The editor sends a heartbeat (active seconds, keystrokes, words changed). A block of working time starts with the first keystroke and ends after a pause (*Arbeitszeit*, default 5 minutes). Long pauses are never counted |
+| **Desktop app** | The desktop editor records its blocks by the same rules; for a project linked with the website they come here as working time of the editor (with the words changed), kept by the id of the block: a block that grew replaces itself, one already billed stays as it is |
 | **Manual** | *Zeiterfassung*: project, day, start, duration (`1:30`, `90 min`, `1,5 Stunden`, `2 h`), note, billable or not. A stopwatch for work outside the editor |
 | **Overview** | Hours per day and words corrected per day for the last 14 days, the list of entries with filters, and the hours not yet billed |
 | **To the invoice** | *Aufwand* on an invoice draft adds the unbilled hours as one position at the customer's (or the company's) hourly rate and marks them as billed; cancelling the invoice frees them again |
@@ -91,6 +92,11 @@ Everything KommasKorrektus does, area by area. Names in *italics* are the labels
   for a while (an administrator can unlock it)
 - **Sessions** are rows in the database (the cookie carries only a token): they survive a container restart, can be
   listed and ended (one or all) in *Sicherheit* and by an administrator, expire after a number of days
+- **Desktop app** (*Mein Konto › Desktop-App*): the desktop app signs in with a code that a signed-in editor confirms here (administrators and staff,
+  never a client); it gets a device token of its own (stored as a hash), which acts as that editor. The page lists the connected computers (version,
+  last seen) and ends one with *Trennen*. The device API (`/api/desktop/v1`, `Core/Desktop/DesktopContract.cs`) lists the projects and keeps a linked
+  project the same in both directions: documents with their versions (the numbers are the keys; a version changed on both sides is a conflict that
+  leaves the website's text as it is) and Word files, remarks, the style sheet (merged) and the working time
 - **Invitations**: for staff or for a client of a customer; a link that works once, expires, can be taken back, is sent
   by mail or copied. Somebody who already has an account accepts it after signing in and only gets the new access
 - **Client portal**: *Meine Projekte* (status, deadline), documents with the changes (one text, side by side, or as a page in the layout of the original), Word and

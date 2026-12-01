@@ -188,6 +188,7 @@ internal static class KkSyncItems
         Remark remark => remark.DocumentId,
         StoredFile file => file.DocumentId,
         FilePart part => part.FileId,
+        TimeBlock block => block.DocumentId,
         _ => null,
     };
 
@@ -198,6 +199,7 @@ internal static class KkSyncItems
         EntityKind.Document => KkStore.Find<Document>(id),
         EntityKind.Version => KkStore.Find<DocumentVersion>(id),
         EntityKind.Remark => KkStore.Find<Remark>(id),
+        EntityKind.TimeBlock => KkStore.Find<TimeBlock>(id),
         _ => KkStore.Find<Project>(id),
     };
 }

@@ -55,6 +55,21 @@ public sealed record Document : KkEntity
 
     /// <summary>What the import could not carry over (a PDF loses its layout).</summary>
     public string ImportNotes { get; init; } = "";
+
+    /// <summary>The document on the website this one is kept the same with (the project is linked); null: not (yet) there.</summary>
+    public long? WebDocumentId { get; init; }
+
+    /// <summary>The last version both sides had the same: its number, the fingerprint of its text (DesktopContract.HashOf) and whether it was closed.</summary>
+    public int WebSyncedVersion { get; init; }
+
+    public string WebSyncedHash { get; init; } = "";
+
+    public bool WebSyncedClosed { get; init; }
+
+    /// <summary>Remarks of the website that were deleted here and still have to be deleted there.</summary>
+    public IReadOnlyList<long> WebDeletedRemarks { get; init; } = [];
+
+    public bool IsWebLinked => WebDocumentId is not null;
 }
 
 /// <summary>
@@ -117,6 +132,41 @@ public sealed record Remark : KkEntity
 
     /// <summary>When it was written, as the file says (an imported remark).</summary>
     public DateTimeOffset? Written { get; init; }
+
+    /// <summary>The remark on the website (a linked document); null: not there yet.</summary>
+    public long? WebCommentId { get; init; }
+
+    /// <summary>When the website changed the remark last, as it said at the last sync.</summary>
+    public DateTimeOffset? WebUpdated { get; init; }
+
+    /// <summary>The change of this remark the website has (<see cref="KkEntity.UpdateDate"/> at the last sync): a later change goes there.</summary>
+    public DateTimeOffset? WebSyncedAt { get; init; }
+}
+
+/// <summary>
+/// A block of working time in the editor of a document: from the first keystroke until a pause longer than five minutes, the seconds with activity, the keys and
+/// the words added, changed and removed. A block of a project linked with the website goes there as working time (the web app's invoices bill it).
+/// </summary>
+public sealed record TimeBlock : KkEntity
+{
+    public Guid DocumentId { get; init; }
+
+    public DateTimeOffset Start { get; init; }
+
+    public DateTimeOffset End { get; init; }
+
+    public int Seconds { get; init; }
+
+    public int Keystrokes { get; init; }
+
+    public int WordsAdded { get; init; }
+
+    public int WordsChanged { get; init; }
+
+    public int WordsRemoved { get; init; }
+
+    /// <summary>The seconds the website has of this block (a block that grew goes there again).</summary>
+    public int WebSeconds { get; init; }
 }
 
 /// <summary>

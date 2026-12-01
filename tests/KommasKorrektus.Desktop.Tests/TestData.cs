@@ -25,9 +25,12 @@ internal sealed class TestData : IDisposable
         CloudHandoff.Folder = Path.Combine(Folder, "handoff"); // never the sign-in a real ThixLauncher left
         AccessPolicy.UsePolicyReaderForTests(_ => false);
         CloudClient.HandlerForTests = null;
+        WebClient.HandlerForTests = null;
         Ui.OpenExternalForTests = _ => { }; // never a real browser or folder
         FileSystemActions.ForTests = (action, path) => Actions.Add((action, path));
         SyncService.ResetForTests();
+        WebSyncService.ResetForTests();
+        TimeTracker.ResetForTests();
     }
 
     public string Folder { get; }
@@ -38,8 +41,10 @@ internal sealed class TestData : IDisposable
     public void Dispose()
     {
         SyncService.Stop();
+        WebSyncService.Stop();
         KkStore.Close();
         CloudClient.HandlerForTests = null;
+        WebClient.HandlerForTests = null;
         Ui.OpenExternalForTests = null;
         FileSystemActions.ForTests = null;
         AccessPolicy.UsePolicyReaderForTests(null);

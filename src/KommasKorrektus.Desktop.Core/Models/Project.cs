@@ -66,7 +66,30 @@ public sealed record Project : KkEntity
 
     public string Notes { get; init; } = "";
 
+    /// <summary>The project on the website this one is linked with (its documents, remarks, style sheet and working time are kept the same); null: not linked.</summary>
+    public long? WebProjectId { get; init; }
+
+    /// <summary>"P-2026-004 · Der Leuchtturm (Anna Berger)": how the linked project is called there (for the form while the website is not reachable).</summary>
+    public string WebProjectName { get; init; } = "";
+
+    /// <summary>Documents of the website that were deleted here and still have to be deleted there.</summary>
+    public IReadOnlyList<long> WebDeletedDocuments { get; init; } = [];
+
+    /// <summary>
+    /// The installation that keeps this project the same with the website (<see cref="AppSettings.InstallId"/>, the one that linked it). One device does it: the
+    /// others get everything through MatCloud, and two computers can never make the same document twice there.
+    /// </summary>
+    public Guid? WebSyncDevice { get; init; }
+
+    /// <summary>The name of that computer (for the form of the project on the others).</summary>
+    public string WebSyncDeviceName { get; init; } = "";
+
+    /// <summary>The project on the website the links of the documents and remarks belong to; kept when the link ends, so that linking it again goes on where it stopped.</summary>
+    public long? WebLinkedProjectId { get; init; }
+
     public bool IsArchived => Status == ProjectStatus.Archived;
+
+    public bool IsWebLinked => WebProjectId is not null;
 }
 
 /// <summary>What the form of a project sends to the business layer.</summary>

@@ -86,21 +86,79 @@
           <TabItem x:Name="WebTabItem" Header="Website">
             <StackPanel>
               <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,0,0,16" TextWrapping="Wrap"
-                         Text="Die Desktop-App ist dein Schreibtisch: Dokumente, Versionen, Vergleich, Prüfung und Export – auch ganz ohne Internet. Kunden, Arbeitszeit, Angebote und Rechnungen (mit ZUGFeRD / XRechnung), Freigabelinks für Autorinnen und das Kundenportal laufen über die Website von KommasKorrektus auf deinem Server." />
+                         Text="Die Desktop-App ist dein Schreibtisch: Dokumente, Versionen, Vergleich, Prüfung und Export – auch ganz ohne Internet. Kunden, Arbeitszeit, Angebote und Rechnungen (mit ZUGFeRD / XRechnung), Freigabelinks für Autorinnen und das Kundenportal laufen über die Website von KommasKorrektus auf deinem Server. Angemeldet gleicht die App jedes Projekt, das du mit einem Projekt der Website verknüpfst (Projekt › Allgemein), automatisch in beide Richtungen ab: Dokumente mit allen Versionen und Word-Dateien, Anmerkungen, das Stilblatt und deine Arbeitszeit." />
               <controls:InfoBar x:Name="WebMessage" />
               <StackPanel MaxWidth="560" HorizontalAlignment="Left">
                 <mat:MatFormField Label="Adresse der Website" controls:FormErrors.Field="WebAddress" Hint="z. B. https://lektorat.example.com – leer lassen, wenn du die Website nicht nutzt.">
                   <TextBox x:Name="WebAddressBox" Watermark="https://" />
                 </mat:MatFormField>
-                <controls:ActionBar Margin="0,6,0,0">
-                  <Button x:Name="SaveWebButton" Theme="{StaticResource MatButton.Primary}" Click="OnSaveWebClick">
-                    <controls:IconLabel Icon="save" Text="Speichern" />
+                <mat:MatFormField Label="Name dieses Geräts" controls:FormErrors.Field="WebDeviceName" Hint="So erscheint dieser Computer auf der Website unter „Mein Konto › Desktop-App“." x:Name="WebDeviceField">
+                  <TextBox x:Name="WebDeviceNameBox" />
+                </mat:MatFormField>
+
+                <!-- Not signed in: the address only (links) or the sign-in in the browser -->
+                <controls:ActionBar x:Name="WebLoginActions" Margin="0,6,0,0">
+                  <Button x:Name="WebSignInButton" Theme="{StaticResource MatButton.Primary}" Click="OnWebSignInClick">
+                    <controls:IconLabel Icon="globe" Text="Im Browser anmelden" />
+                  </Button>
+                  <Button x:Name="SaveWebButton" Click="OnSaveWebClick">
+                    <controls:IconLabel Icon="save" Text="Adresse speichern" />
                   </Button>
                   <Button x:Name="OpenWebButton" Click="OnOpenWebClick">
                     <controls:IconLabel Icon="external" Text="Website öffnen" />
                   </Button>
                 </controls:ActionBar>
+
+                <!-- Waiting for the browser: the code to compare -->
+                <Border x:Name="WebCode" Theme="{StaticResource MatCard}" IsVisible="False" Margin="0,6,0,0">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="Dein Code" Theme="{StaticResource MatText.Muted}" />
+                    <SelectableTextBlock x:Name="WebCodeText" FontFamily="{DynamicResource Mat.Mono}" FontSize="{DynamicResource Mat.FontSize3xl}"
+                                         FontWeight="SemiBold" LetterSpacing="3" Foreground="{DynamicResource Mat.AccentText}" AutomationProperties.Name="Code der Website" />
+                    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="Bestätige den Code auf der Website." />
+                    <TextBlock Theme="{StaticResource MatText.Muted}" TextWrapping="Wrap"
+                               Text="Melde dich dort an (Administrator oder Lektorat) und prüfe, dass derselbe Code steht. KommasKorrektus verbindet sich, sobald du „Verbinden“ geklickt hast." />
+                    <controls:ActionBar Margin="0,4,0,0">
+                      <Button Click="OnWebOpenLinkClick">
+                        <controls:IconLabel Icon="external" Text="Seite erneut öffnen" />
+                      </Button>
+                      <Button x:Name="WebCancelButton" Click="OnWebCancelClick">
+                        <controls:IconLabel Icon="x" Text="Abbrechen" />
+                      </Button>
+                    </controls:ActionBar>
+                  </StackPanel>
+                </Border>
               </StackPanel>
+
+              <!-- Signed in: state and actions -->
+              <StackPanel x:Name="WebConnected" IsVisible="False" Spacing="16" Margin="0,8,0,0">
+                <Border Theme="{StaticResource MatCard}" MaxWidth="560" HorizontalAlignment="Left">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                    <TextBlock Text="Website" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <SelectableTextBlock Grid.Column="1" x:Name="WebServerText" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Text="Konto" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="WebAccountText" Margin="0,4" />
+                    <TextBlock Grid.Row="2" Text="Dieses Gerät" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" x:Name="WebDeviceText" Margin="0,4" />
+                    <TextBlock Grid.Row="3" Text="Status" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="WebStateText" Margin="0,4" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Text="Verknüpft" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" x:Name="WebLinkedText" Margin="0,4" TextWrapping="Wrap" />
+                  </Grid>
+                </Border>
+                <controls:ActionBar>
+                  <Button x:Name="WebSyncNowButton" Theme="{StaticResource MatButton.Primary}" Click="OnWebSyncNowClick">
+                    <controls:IconLabel Icon="refresh" Text="Jetzt abgleichen" />
+                  </Button>
+                  <Button Click="OnOpenWebClick">
+                    <controls:IconLabel Icon="external" Text="Website öffnen" />
+                  </Button>
+                  <Button x:Name="WebDisconnectButton" Theme="{StaticResource MatButton.Danger}" controls:ActionBar.Separated="True" Click="OnWebDisconnectClick">
+                    <controls:IconLabel Icon="logout" Text="Abmelden" />
+                  </Button>
+                </controls:ActionBar>
+              </StackPanel>
+
               <TextBlock Text="Direkt zu" Theme="{StaticResource MatText.SectionTitle}" Margin="0,22,0,8" />
               <WrapPanel x:Name="WebPagesPanel" />
             </StackPanel>

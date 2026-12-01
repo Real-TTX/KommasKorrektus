@@ -49,6 +49,10 @@ public class KkDbContext(DbContextOptions<KkDbContext> options, ICurrentUser cur
 
     public DbSet<WorkActivity> WorkActivity => Set<WorkActivity>();
 
+    public DbSet<DesktopDevice> DesktopDevice => Set<DesktopDevice>();
+
+    public DbSet<DesktopLink> DesktopLink => Set<DesktopLink>();
+
     public DbSet<Invoice> Invoice => Set<Invoice>();
 
     public DbSet<InvoiceLine> InvoiceLine => Set<InvoiceLine>();
@@ -176,6 +180,7 @@ public class KkDbContext(DbContextOptions<KkDbContext> options, ICurrentUser cur
         b.Entity<Document>(e =>
         {
             e.HasIndex(x => x.ProjectId);
+            e.HasIndex(x => x.ClientId).HasFilter("\"ClientId\" IS NOT NULL");
             e.HasOne(x => x.Project).WithMany(x => x.Documents).HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.OriginalFile).WithMany().HasForeignKey(x => x.OriginalFileId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -188,6 +193,7 @@ public class KkDbContext(DbContextOptions<KkDbContext> options, ICurrentUser cur
         b.Entity<DocumentComment>(e =>
         {
             e.HasIndex(x => x.DocumentId);
+            e.HasIndex(x => new { x.DocumentId, x.ClientId }).IsUnique().HasFilter("\"ClientId\" IS NOT NULL");
             e.HasOne(x => x.Document).WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<StoredFile>().HasIndex(x => x.Token).IsUnique();
@@ -196,8 +202,20 @@ public class KkDbContext(DbContextOptions<KkDbContext> options, ICurrentUser cur
         {
             e.HasIndex(x => new { x.UserId, x.StartDate });
             e.HasIndex(x => x.ProjectId);
+            e.HasIndex(x => x.ClientId).IsUnique().HasFilter("\"ClientId\" IS NOT NULL");
             e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<DesktopDevice>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<DesktopLink>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.PollTokenHash).IsUnique();
         });
         b.Entity<WorkActivity>(e =>
         {

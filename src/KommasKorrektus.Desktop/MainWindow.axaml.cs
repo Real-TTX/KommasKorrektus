@@ -102,6 +102,7 @@ public partial class MainWindow : MatWindow
         AddHandler(PointerPressedEvent, (_, _) => LastActivity = DateTime.UtcNow, RoutingStrategies.Tunnel, handledEventsToo: true);
         UpdateCoordinator.Checked += (_, _) => Ui.Post(ApplySidebar);
         SyncService.StatusChanged += (_, _) => Ui.Post(RefreshCloudStatus);
+        WebSyncService.StatusChanged += (_, _) => Ui.Post(RefreshWebLink);
         SettingsService.Changed += (_, _) => Ui.Post(() =>
         {
             RefreshCloudStatus();
@@ -172,6 +173,8 @@ public partial class MainWindow : MatWindow
     private Button CloudStatus { get; set; } = null!;
 
     private Ellipse CloudDot { get; set; } = null!;
+
+    private Ellipse WebDot { get; set; } = null!;
 
     public void ToggleSidebar() => Sidebar.IsFolded = !Sidebar.IsFolded;
 
@@ -559,11 +562,13 @@ public partial class MainWindow : MatWindow
     /// <summary>The website and the cloud state at the foot of the menu (above the version); a waiting update is MatNav's own link.</summary>
     private void AddToMenuFoot()
     {
-        WebLink = FootButton("globe", out _webText);
+        WebDot = new Ellipse { Width = 8, Height = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1), IsVisible = false };
+        WebLink = FootButton(new Panel { Children = { new MatIcon { Icon = "globe", Size = 18 }, WebDot } }, out _webText);
         _webText.Text = "Website öffnen";
         WebLink.Click += (_, _) =>
         {
-            if (WebLinks.Of("/") is { } address)
+            // signed out or not reachable: the settings say why; else the website itself
+            if (WebLinks.Of("/") is { } address && WebSyncService.Status.State is not (WebState.SignedOut or WebState.Offline))
             {
                 Ui.OpenExternal(address);
             }
@@ -591,31 +596,62 @@ public partial class MainWindow : MatWindow
         RefreshWebLink();
     }
 
-    private static Button FootButton(string icon, out TextBlock text)
+    private static Button FootButton(Control icon, out TextBlock text)
     {
         text = new TextBlock { FontSize = MatTokens.Type.FsSm, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 };
         return new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(8, 0),
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { new MatIcon { Icon = icon, Size = 18 }, text } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { icon, text } },
         }.Themed("MatButton.Ghost");
     }
 
+    /// <summary>The website at the foot of the menu: signed in, its state with a dot like the cloud's; else a link to it (or to the settings).</summary>
     private void RefreshWebLink()
     {
-        var configured = WebLinks.IsConfigured;
-        var label = configured ? "Website öffnen" : "Website verbinden";
+        var settings = SettingsService.Get();
+        var status = WebSyncService.Status;
+        string label;
+        string? dot = null;
+        string tip;
+        if (WebSyncService.IsConnected || status.State == WebState.SignedOut)
+        {
+            (label, dot) = status.State switch
+            {
+                WebState.Syncing => ("Gleiche ab …", "Mat.Accent"),
+                WebState.Offline => ("Website nicht erreichbar", "Mat.Warning"),
+                WebState.SignedOut => ("Website – neu anmelden", "Mat.Danger"),
+                _ => ($"Website · {settings.Web.DisplayName}", "Mat.Success"),
+            };
+            var when = status.LastSync is { } last ? $" (zuletzt {last:HH:mm:ss})" : "";
+            tip = $"{settings.WebAddress}\n{status.Message}{when}";
+        }
+        else if (WebLinks.IsConfigured)
+        {
+            label = "Website öffnen";
+            tip = $"{settings.WebAddress}\nKunden, Arbeitszeit, Angebote, Rechnungen und Freigaben laufen über die Website. Meldest du die App dort an (Einstellungen › Website), gleichen verknüpfte Projekte sich ab.";
+        }
+        else
+        {
+            label = "Website verbinden";
+            tip = "Kunden, Arbeitszeit, Angebote und Rechnungen führst du auf der Website von KommasKorrektus. Trag ihre Adresse ein.";
+        }
+
         if (_webText is { } text)
         {
             text.Text = label;
             text.IsVisible = !IsSidebarCollapsed;
         }
 
+        WebDot.IsVisible = dot is not null;
+        if (dot is not null)
+        {
+            WebDot.Use(Shape.FillProperty, dot);
+        }
+
         WebLink.HorizontalContentAlignment = IsSidebarCollapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        ToolTip.SetTip(WebLink, configured
-            ? $"{SettingsService.Get().WebAddress}\nKunden, Arbeitszeit, Angebote, Rechnungen und Freigaben laufen über die Website."
-            : "Kunden, Arbeitszeit, Angebote und Rechnungen führst du auf der Website von KommasKorrektus. Trag ihre Adresse ein.");
+        ToolTip.SetTip(WebLink, IsSidebarCollapsed ? $"{label}\n{tip}" : tip);
         AutomationProperties.SetName(WebLink, label);
     }
 

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -154,12 +155,25 @@ public sealed class ProjectsPage : UserControl
         UpdateActions();
     }
 
+    /// <summary>"Website" beside a project or document that is kept the same with the website; the tooltip says with what.</summary>
+    internal static Control WebBadge(string tip)
+    {
+        var badge = PageParts.Badge("Website");
+        ToolTip.SetTip(badge, tip);
+        return badge;
+    }
+
     private static Control Row(ProjectRow row)
     {
         var project = row.Project;
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         title.Children.Add(new TextBlock { Text = project.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         title.Children.Add(PageParts.Badge(Texts.StatusOf(project.Status)));
+        if (project.IsWebLinked)
+        {
+            title.Children.Add(WebBadge($"Mit der Website abgeglichen: {project.WebProjectName}"));
+        }
+
         if (row.IsOpen)
         {
             title.Children.Add(PageParts.Badge("Geöffnet", soft: false));
@@ -258,6 +272,10 @@ public sealed class ProjectForm : UserControl
     private readonly ComboBox _status = new() { MinWidth = 220, ItemsSource = Texts.Statuses.Select(Texts.StatusOf).ToList() };
     private readonly CalendarDatePicker _deadline = new() { MinWidth = 220, Watermark = "Kein Termin", IsTodayHighlighted = true };
     private readonly NumericUpDown _normPage = new() { Minimum = 500, Maximum = 10_000, Increment = 100, FormatString = "N0", MinWidth = 160 };
+    private readonly ComboBox _webProject = new() { MinWidth = 360 };
+    private readonly MatFormField _webField;
+    private readonly ToggleSwitch _webHere = new() { OnContent = "", OffContent = "" };
+    private readonly MatFormField _webHereField;
     private readonly TextBox _description = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 200 };
     private readonly TextBox _notes = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 260 };
     private readonly StyleSheetPanel _styleSheet = new(compact: false);
@@ -271,12 +289,18 @@ public sealed class ProjectForm : UserControl
     public ProjectForm()
     {
         this.Use(BackgroundProperty, "Mat.Surface");
+        _webField = PageParts.Field("Projekt auf der Website", _webProject, nameof(Project.WebProjectId), WebHint);
+        _webHereField = PageParts.Field("Über diesen Computer abgleichen", _webHere, nameof(Project.WebSyncDevice));
+        _webHereField.IsVisible = false;
+        AutomationProperties.SetName(_webHere, "Über diesen Computer abgleichen");
         var general = PageParts.Column(
             PageParts.Field("Titel", _name, nameof(ProjectInput.Title), "z. B. der Titel des Manuskripts"),
             PageParts.Field("Kunde / Autorin / Verlag", _customer, nameof(ProjectInput.Customer), "Für wen du arbeitest. Den Kunden mit Adresse und Rechnungen führst du auf der Website."),
             PageParts.Field("Status", _status, nameof(ProjectInput.Status), "„Archiviert“ legt das Projekt weg: es bleibt lesbar und exportierbar, lässt sich aber nicht mehr ändern."),
             PageParts.Field("Abgabetermin", _deadline, nameof(ProjectInput.Deadline)),
-            PageParts.Field("Zeichen pro Normseite", _normPage, nameof(ProjectInput.NormPageCharacters), "Mit Leerzeichen; üblich sind 1 800. Danach rechnet der Editor die Normseiten."));
+            PageParts.Field("Zeichen pro Normseite", _normPage, nameof(ProjectInput.NormPageCharacters), "Mit Leerzeichen; üblich sind 1 800. Danach rechnet der Editor die Normseiten."),
+            _webField,
+            _webHereField);
         var description = PageParts.Column(PageParts.Field("Beschreibung", _description, nameof(ProjectInput.Description), "Worum geht es, was ist vereinbart (Korrektorat, Lektorat, Umfang)?"));
         var notes = PageParts.Column(PageParts.Field("Notizen", _notes, nameof(ProjectInput.Notes), "Nur für dich: Absprachen, Fragen an die Autorin, offene Punkte."));
         _styleTab = new TabItem { Header = "Stilblatt", Content = _styleSheet };
@@ -361,6 +385,7 @@ public sealed class ProjectForm : UserControl
         _notes.Text = project?.Notes ?? "";
         _styleTab.IsVisible = project is not null;
         _styleSheet.ShowProject(project?.Id);
+        _ = LoadWebProjectsAsync(project);
         _deleteButton.IsVisible = project is not null;
         _saveButton.Content = new IconLabel { Icon = project is null ? "plus" : "save", Text = project is null ? "Anlegen" : "Speichern" };
         _tabs.SelectedIndex = tab == StyleSheetTab && project is not null ? 2 : 0;
@@ -373,6 +398,93 @@ public sealed class ProjectForm : UserControl
         var onStyleSheet = _tabs.SelectedItem == _styleTab;
         _saveButton.IsVisible = !onStyleSheet;
         _deleteButton.IsVisible = _project is not null && !onStyleSheet;
+    }
+
+    private const string WebHint = "Verknüpft gleichen sich Dokumente mit allen Versionen, Anmerkungen, das Stilblatt und deine Arbeitszeit automatisch in beide Richtungen ab.";
+
+    /// <summary>The projects of the website to link with (signed in), or the linked one alone (not signed in: it cannot be changed then).</summary>
+    private async Task LoadWebProjectsAsync(Project? project)
+    {
+        var none = new WebChoice(null, "Nicht verknüpft");
+        var linked = project?.WebProjectId is { } linkedId
+            ? new WebChoice(new KommasKorrektus.Core.Desktop.DesktopContract.ProjectSummary(linkedId, "", project.WebProjectName, "", "", null), project.WebProjectName)
+            : null;
+        _webProject.ItemsSource = linked is null ? new[] { none } : new[] { none, linked };
+        _webProject.SelectedItem = linked ?? none;
+        _webField.IsVisible = WebSyncService.IsConnected || linked is not null;
+        _webField.Hint = WebHint;
+        _webProject.IsEnabled = WebSyncService.IsConnected && project is not { IsArchived: true };
+
+        // linked on another computer: that one keeps it the same with the website (this one gets it through MatCloud) – unless this one takes over
+        var elsewhere = project is { IsWebLinked: true } && !WebSyncService.IsSyncedHere(project);
+        _webHere.IsChecked = false;
+        _webHereField.IsVisible = elsewhere && WebSyncService.IsConnected;
+        _webHereField.Hint = elsewhere
+            ? $"Das Projekt gleicht sich über „{project!.WebSyncDeviceName}“ mit der Website ab; hier kommt alles über die MatCloud an. Eingeschaltet übernimmt dieser Computer den Abgleich."
+            : null;
+        if (elsewhere)
+        {
+            _webField.Hint = $"Gleicht sich über „{project!.WebSyncDeviceName}“ mit der Website ab.";
+        }
+
+        if (!WebSyncService.IsConnected)
+        {
+            _webField.Hint = "Melde die Desktop-App bei der Website an (Einstellungen › Website), um die Verknüpfung zu ändern.";
+            return;
+        }
+
+        try
+        {
+            var projects = await WebSyncService.ProjectsAsync();
+            if (!ReferenceEquals(project, _project))
+            {
+                return; // another project was opened meanwhile
+            }
+
+            var choices = new List<WebChoice> { none };
+            choices.AddRange(projects.Select(web => new WebChoice(web, WebSyncService.NameOf(web))));
+            if (linked is not null && projects.All(web => web.Id != linked.Project!.Id))
+            {
+                choices.Add(linked); // archived or cancelled on the website: it stays shown
+            }
+
+            _webProject.ItemsSource = choices;
+            _webProject.SelectedItem = choices.FirstOrDefault(choice => choice.Project?.Id == project?.WebProjectId) ?? none;
+        }
+        catch (BusinessException exception)
+        {
+            _webField.Hint = exception.Message;
+        }
+    }
+
+    /// <summary>Links the project with the chosen project of the website (or ends the link) when the choice changed, or lets this computer take over the sync.</summary>
+    private void ApplyWebLink(Guid projectId)
+    {
+        if (!_webProject.IsEnabled || _webProject.SelectedItem is not WebChoice choice || ProjectService.Get(projectId) is not { } project)
+        {
+            return;
+        }
+
+        var takeOver = choice.Project is not null && _webHereField.IsVisible && _webHere.IsChecked == true;
+        if (choice.Project?.Id == project.WebProjectId && !takeOver)
+        {
+            return;
+        }
+
+        if (choice.Project is { } web)
+        {
+            WebSyncService.LinkProject(projectId, web);
+        }
+        else
+        {
+            WebSyncService.UnlinkProject(projectId);
+        }
+    }
+
+    /// <summary>A project of the website in the choice (null: not linked).</summary>
+    private sealed record WebChoice(KommasKorrektus.Core.Desktop.DesktopContract.ProjectSummary? Project, string Name)
+    {
+        public override string ToString() => Name;
     }
 
     private void Save()
@@ -392,12 +504,14 @@ public sealed class ProjectForm : UserControl
             if (_project is null)
             {
                 var created = ProjectService.Create(input);
+                ApplyWebLink(created.Id);
                 Closed?.Invoke(this, created.Id);
                 Created?.Invoke(this, created.Id);
             }
             else
             {
                 ProjectService.Update(_project.Id, input);
+                ApplyWebLink(_project.Id);
                 Closed?.Invoke(this, _project.Id);
             }
         }

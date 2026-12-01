@@ -29,6 +29,7 @@ public static class RemarkService
     /// <summary>A remark on a paragraph of the version <paramref name="version"/>; <paramref name="quote"/> are the words it is about (may be empty).</summary>
     public static Remark Add(Guid documentId, int version, int paragraph, string? quote, string text)
     {
+        using var gate = DataGate.Enter();
         var (document, _) = AccessGuard.EnsureDocumentWritable(documentId);
         var now = AppClock.Stamp();
         var remark = new Remark
@@ -50,6 +51,7 @@ public static class RemarkService
 
     public static Remark Update(Guid remarkId, string text)
     {
+        using var gate = DataGate.Enter();
         var (remark, document) = Writable(remarkId);
         var changed = remark with { Text = CleanText(text), UpdateDate = AppClock.Stamp() };
         KkStore.Save(changed);
@@ -60,6 +62,7 @@ public static class RemarkService
     /// <summary>Ticks a remark off (it stays, greyed, and no longer goes into the export) or opens it again.</summary>
     public static Remark SetDone(Guid remarkId, bool isDone)
     {
+        using var gate = DataGate.Enter();
         var (remark, document) = Writable(remarkId);
         var changed = remark with { IsDone = isDone, UpdateDate = AppClock.Stamp() };
         KkStore.Save(changed);
@@ -69,8 +72,19 @@ public static class RemarkService
 
     public static void Delete(Guid remarkId)
     {
-        var (_, document) = Writable(remarkId);
-        KkStore.Delete(EntityKind.Remark, remarkId, AppClock.Stamp(), SyncService.IsConnected);
+        using var gate = DataGate.Enter();
+        var (remark, document) = Writable(remarkId);
+        var when = AppClock.Stamp();
+        KkStore.InTransaction(() =>
+        {
+            // a remark of the website goes there too (the sync deletes it with the next round)
+            if (remark.WebCommentId is { } webId && document.IsWebLinked)
+            {
+                KkStore.Save(document with { WebDeletedRemarks = [.. document.WebDeletedRemarks, webId], UpdateDate = when });
+            }
+
+            KkStore.Delete(EntityKind.Remark, remarkId, when, SyncService.IsConnected);
+        });
         Changed(document.ProjectId, document.Id);
     }
 

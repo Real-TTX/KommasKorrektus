@@ -246,7 +246,7 @@ public sealed class DocumentsPage : UserControl, IWorkPage
 
         var remarks = RemarkService.OpenByDocument(project.Id);
         var search = (_search.Text ?? "").Trim();
-        var all = DocumentService.List(project.Id).Select(document => new DocumentRow(document, remarks.GetValueOrDefault(document.Id), project.NormPageCharacters)).ToList();
+        var all = DocumentService.List(project.Id).Select(document => new DocumentRow(document, remarks.GetValueOrDefault(document.Id), project.NormPageCharacters, project.IsWebLinked)).ToList();
         IEnumerable<DocumentRow> shown = all;
         if (search.Length > 0)
         {
@@ -281,6 +281,10 @@ public sealed class DocumentsPage : UserControl, IWorkPage
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         head.Children.Add(new TextBlock { Text = document.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         head.Children.Add(PageParts.Badge(Texts.KindOf(document.Kind)));
+        if (document.IsWebLinked && row.IsProjectWebLinked)
+        {
+            head.Children.Add(ProjectsPage.WebBadge($"Mit der Website abgeglichen (bis Version {document.WebSyncedVersion})"));
+        }
         var text = new StackPanel
         {
             Spacing = 3,
@@ -380,5 +384,5 @@ public sealed class DocumentsPage : UserControl, IWorkPage
             "Löschen", isDestructive: true);
 
     /// <summary>A document in the list.</summary>
-    public sealed record DocumentRow(Document Document, int OpenRemarks, int NormPageCharacters);
+    public sealed record DocumentRow(Document Document, int OpenRemarks, int NormPageCharacters, bool IsProjectWebLinked = false);
 }

@@ -14,6 +14,7 @@ public enum EntityKind
     Document,
     Version,
     Remark,
+    TimeBlock,
 }
 
 /// <summary>Table, collection and type of each <see cref="EntityKind"/>.</summary>
@@ -28,7 +29,8 @@ public static class EntityKinds
         EntityKind.FilePart => "FilePart",
         EntityKind.Document => "Document",
         EntityKind.Version => "DocumentVersion",
-        _ => "Remark",
+        EntityKind.Remark => "Remark",
+        _ => "TimeBlock",
     };
 
     /// <summary>The collection of the general sync of MatCloud (app "komma").</summary>
@@ -39,7 +41,8 @@ public static class EntityKinds
         EntityKind.FilePart => "file-parts",
         EntityKind.Document => "documents",
         EntityKind.Version => "versions",
-        _ => "remarks",
+        EntityKind.Remark => "remarks",
+        _ => "time-blocks",
     };
 
     public static EntityKind? FromCollection(string? collection) =>
@@ -52,7 +55,8 @@ public static class EntityKinds
         EntityKind.FilePart => typeof(FilePart),
         EntityKind.Document => typeof(Document),
         EntityKind.Version => typeof(DocumentVersion),
-        _ => typeof(Remark),
+        EntityKind.Remark => typeof(Remark),
+        _ => typeof(TimeBlock),
     };
 
     public static EntityKind Of<T>() where T : KkEntity => Of(typeof(T));
@@ -383,6 +387,7 @@ internal static class KkStore
         Document document => (document.Title, 0, null),
         DocumentVersion version => (version.Label, version.Number, version.DocumentId),
         Remark remark => (remark.Quote.Length > 60 ? remark.Quote[..60] : remark.Quote, remark.Paragraph, remark.DocumentId),
+        TimeBlock block => ("", block.Start.ToUnixTimeSeconds(), block.DocumentId),
         _ => ("", 0, null),
     };
 

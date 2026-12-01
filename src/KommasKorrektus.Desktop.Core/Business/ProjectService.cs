@@ -47,6 +47,7 @@ public static class ProjectService
     /// <summary>Changes the fields of a project (also of an archived one: its status is how it is taken out of the archive).</summary>
     public static Project Update(Guid id, ProjectInput input)
     {
+        using var gate = DataGate.Enter();
         var current = AccessGuard.EnsureReadable(id);
         var clean = Validate(input);
         var project = current with
@@ -68,6 +69,7 @@ public static class ProjectService
     /// <summary>Adds or changes an entry of the style sheet (by its id).</summary>
     public static StyleEntry SaveStyleEntry(Guid projectId, StyleEntry entry)
     {
+        using var gate = DataGate.Enter();
         var project = AccessGuard.EnsureWritable(projectId);
         var clean = entry with { Term = (entry.Term ?? "").Trim(), Decision = (entry.Decision ?? "").Trim(), Note = (entry.Note ?? "").Trim() };
         if (clean.Term.Length == 0)
@@ -119,6 +121,7 @@ public static class ProjectService
 
     public static void DeleteStyleEntry(Guid projectId, Guid entryId)
     {
+        using var gate = DataGate.Enter();
         var project = AccessGuard.EnsureWritable(projectId);
         if (project.StyleSheet.All(entry => entry.Id != entryId))
         {
@@ -132,6 +135,7 @@ public static class ProjectService
     /// <summary>Deletes a project with its documents, versions, remarks and files.</summary>
     public static void Delete(Guid id)
     {
+        using var gate = DataGate.Enter();
         AccessGuard.EnsureReadable(id);
         var keepTombstones = SyncService.IsConnected;
         var when = AppClock.Stamp();

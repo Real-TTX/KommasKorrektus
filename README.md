@@ -118,9 +118,12 @@ More: [docs/FEATURES.md](docs/FEATURES.md) lists everything, area by area.
 
 The text work also runs as a desktop app: projects with their style sheet, the import of Word, PDF and text, the editor with the
 changes against the version before (taken back with one click), the check, remarks, the comparison and every export – **on its own and
-offline**, with the same engine as the web app. With **MatCloud** the projects are the same on every PC and Mac; customers, working time,
-offers, invoices and share links stay on the **website**, which the app opens. Windows: `KommasKorrektusSetup.exe`, macOS: a dmg, both from the
-release `desktop-release-channel`; installed versions update themselves. Details, screenshots and the build: [desktop/README.md](desktop/README.md).
+offline**, with the same engine as the web app. With **MatCloud** the projects are the same on every PC and Mac. Signed in at the
+**website** (a code confirmed in the browser, *Mein Konto › Desktop-App*), a project of the app **linked** with a project of the website
+stays the same on both sides, automatically and in both directions: documents with all versions and Word files, remarks, the style
+sheet, and the working time the desktop editor records. Customers, offers, invoices and share links stay on the website, which the app
+opens. Windows: `KommasKorrektusSetup.exe`, macOS: a dmg, both from the release `desktop-release-channel`; installed versions update
+themselves. Details, screenshots and the build: [desktop/README.md](desktop/README.md).
 
 | | |
 |---|---|

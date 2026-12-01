@@ -1,0 +1,68 @@
+@page
+@model KommasKorrektus.Pages.Account.DesktopModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--warning">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+else
+{
+    @if (Model.Pending is { } pending)
+    {
+        <kk-card title="Desktop-App verbinden" icon="monitor">
+            <p>Die Desktop-App <strong>„@pending.DeviceName“</strong> @(pending.Platform.Length > 0 ? $"({pending.Platform})" : "") möchte sich mit deinem Konto verbinden. Prüfe, dass dort derselbe Code steht:</p>
+            <p class="kk-desktop-code mat-mono" id="desktop-code">@pending.Code</p>
+            <p class="mat-muted">Verbunden gleicht die App die Projekte ab, die du in ihr mit einem Projekt der Website verknüpfst: Dokumente mit allen Versionen, Anmerkungen, das Stilblatt und deine Arbeitszeit. Sie handelt dabei mit deinen Rechten.</p>
+            <form method="post" novalidate>
+                <input type="hidden" name="Code" value="@pending.Code" />
+                <div class="mat-btn-row">
+                    <button type="submit" asp-page-handler="Approve" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>Verbinden</span></button>
+                    <a class="mat-btn mat-btn--secondary" href="/Account/Desktop">@Ui.Icon("back")<span>Zurück</span></a>
+                    <span class="mat-btn-row__spacer"></span>
+                    <button type="submit" asp-page-handler="Refuse" class="mat-btn mat-btn--danger">@Ui.Icon("x")<span>Ablehnen</span></button>
+                </div>
+            </form>
+        </kk-card>
+    }
+    else if (Model.CodeUnknown)
+    {
+        <div class="mat-alert mat-alert--warning">@Ui.Icon("alert")<div class="mat-alert__body">Diesen Code gibt es nicht (mehr) – er gilt zehn Minuten und nur einmal. Starte die Anmeldung in der Desktop-App neu.</div></div>
+    }
+
+    <kk-card title="Verbundene Desktop-Apps" icon="monitor">
+        @if (Model.Devices.Count == 0)
+        {
+            <p class="mat-muted">Noch keine. In der Desktop-App: Einstellungen › Website › „Im Browser anmelden“.</p>
+        }
+        else
+        {
+            <div class="mat-list">
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="desktop-devices">
+                        <caption class="mat-sr-only">Verbundene Desktop-Apps</caption>
+                        <thead><tr><th scope="col">Gerät</th><th scope="col" class="mat-hide-sm">Version</th><th scope="col">Zuletzt aktiv</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var device in Model.Devices)
+                            {
+                                <tr>
+                                    <td data-label="Gerät">@device.Name <span class="mat-muted">@device.Platform</span></td>
+                                    <td data-label="Version" class="mat-hide-sm mat-mono">@device.AppVersion</td>
+                                    <td data-label="Zuletzt aktiv">@Fmt.Moment(device.LastSeenDate)</td>
+                                    <td class="mat-table__cell-actions">
+                                        <form method="post" asp-page-handler="Revoke" asp-route-id="@device.Id" class="mat-table__actions">
+                                            <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Trennen" data-tip="Trennen"
+                                                    data-confirm="„@device.Name“ trennen? Die App gleicht dann nicht mehr ab; ihre Daten auf dem Computer bleiben." data-confirm-ok="Trennen">@Ui.Icon("logout")</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </kk-card>
+}

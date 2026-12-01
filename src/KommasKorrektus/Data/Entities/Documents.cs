@@ -33,6 +33,9 @@ public class Document : AuditedEntity, ISoftDeletable
     /// <summary>What the import could not carry over (a PDF loses its layout, a table of contents is not text).</summary>
     public string? ImportNotes { get; set; }
 
+    /// <summary>The id the desktop app gave a document it made (the same document sent twice stays one).</summary>
+    public Guid? ClientId { get; set; }
+
     public UpdateState UpdateState { get; set; } = UpdateState.Created;
 
     public List<DocumentVersion> Versions { get; set; } = [];
@@ -127,6 +130,9 @@ public class DocumentComment : AuditedEntity
 
     /// <summary>When it was written, as the file says (an imported remark: the audit columns say when it was imported).</summary>
     public DateTime? WrittenDate { get; set; }
+
+    /// <summary>The id the desktop app gave a remark it made (the same remark sent twice stays one).</summary>
+    public Guid? ClientId { get; set; }
 }
 
 public enum FileKind

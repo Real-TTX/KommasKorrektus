@@ -48,6 +48,9 @@ public class TimeEntry : AuditedEntity, ISoftDeletable
     /// <summary>The invoice line this time was billed on; billed time is not billed twice.</summary>
     public long? InvoiceLineId { get; set; }
 
+    /// <summary>The id the desktop app gave a block of working time (a block that grew is sent again and replaces the one here).</summary>
+    public Guid? ClientId { get; set; }
+
     public UpdateState UpdateState { get; set; } = UpdateState.Created;
 }
 

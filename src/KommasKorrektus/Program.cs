@@ -83,6 +83,8 @@ builder.Services.AddScoped<BackupService>();
 builder.Services.AddHostedService<BackupScheduler>();
 builder.Services.AddHostedService<MaintenanceService>();
 builder.Services.AddScoped<TimeTrackingService>();
+builder.Services.AddScoped<KommasKorrektus.Services.Desktop.DesktopDeviceService>();
+builder.Services.AddScoped<KommasKorrektus.Services.Desktop.DesktopSyncService>();
 builder.Services.AddScoped<SystemService>();
 builder.Services.AddScoped<NavCounts>();
 builder.Services.AddScoped<ShellFactory>();
@@ -221,6 +223,9 @@ app.MapPost("/api/theme", async (HttpContext http, IAntiforgery antiforgery, KkD
     await signIn.RefreshAsync(http, entity);
     return Results.NoContent();
 }).RequireAuthorization("SignedIn");
+
+// The device API of the desktop app (bearer token, see Core/Desktop/DesktopContract.cs).
+KommasKorrektus.Services.Desktop.DesktopApi.MapDesktopApi(app);
 
 app.MapRazorPages();
 

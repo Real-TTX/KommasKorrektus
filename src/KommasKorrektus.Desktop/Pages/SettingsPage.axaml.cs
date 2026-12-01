@@ -106,6 +106,14 @@ public partial class SettingsPage : UserControl
 
         SettingsService.Changed += (_, _) => Ui.Post(Load);
         SyncService.StatusChanged += (_, _) => Ui.Post(LoadCloud);
+        WebSyncService.StatusChanged += (_, _) => Ui.Post(LoadWeb);
+        DataEvents.Changed += (_, change) =>
+        {
+            if (change.Kind == EntityKind.Project)
+            {
+                Ui.Post(LoadWeb);
+            }
+        };
         UpdateCoordinator.Checked += (_, result) => ShowUpdateResult(result);
         Load();
     }
@@ -184,6 +192,7 @@ public partial class SettingsPage : UserControl
             DataFolderRow.Description = AppPaths.DataDirectory;
             LogFolderRow.Description = AppPaths.LogDirectory;
             LoadCloud();
+            LoadWeb();
         }
         finally
         {
@@ -279,6 +288,137 @@ public partial class SettingsPage : UserControl
         {
             Ui.OpenExternal(address);
         }
+    }
+
+    /// <summary>A sign-in at the website in the browser waits for its confirmation.</summary>
+    public bool IsSigningInAtWeb => _webSignIn is not null;
+
+    private CancellationTokenSource? _webSignIn;
+    private string? _webBrowserAddress;
+
+    /// <summary>The website and the state of the sign-in (again on every change of the settings or the sync).</summary>
+    private void LoadWeb()
+    {
+        var settings = SettingsService.Get();
+        var connected = WebSyncService.IsConnected;
+        var waiting = _webSignIn is not null;
+        WebConnected.IsVisible = connected;
+        WebLoginActions.IsVisible = !connected && !waiting;
+        WebCode.IsVisible = !connected && waiting;
+        WebDeviceField.IsVisible = !connected;
+        WebAddressBox.IsEnabled = !connected && !waiting && !AccessPolicy.IsConfigurationLocked;
+        if (string.IsNullOrEmpty(WebDeviceNameBox.Text))
+        {
+            WebDeviceNameBox.Text = AppInfo.MachineName;
+        }
+
+        if (!connected)
+        {
+            if (WebSyncService.Status.State == WebState.SignedOut)
+            {
+                WebMessage.Show(WebSyncService.Status.Message, InfoSeverity.Warning);
+            }
+
+            return;
+        }
+
+        var status = WebSyncService.Status;
+        var linked = ProjectService.List().Where(project => project.IsWebLinked).ToList();
+        WebServerText.Text = settings.Web.Address;
+        WebAccountText.Text = settings.Web.DisplayName.Length > 0 ? $"{settings.Web.DisplayName} ({settings.Web.Email})" : settings.Web.Email;
+        WebDeviceText.Text = settings.Web.DeviceName;
+        WebStateText.Text = status.LastSync is { } last ? $"{status.Message} · {Ui.FormatDateTime(last)}" : status.Message;
+        WebLinkedText.Text = linked.Count == 0
+            ? "Noch kein Projekt – verknüpfe eins unter Projekte › Bearbeiten › Allgemein."
+            : string.Join(", ", linked.Select(project => WebSyncService.IsSyncedHere(project) ? project.Title : $"{project.Title} (über {project.WebSyncDeviceName})"));
+    }
+
+    /// <summary>The website shows a code, the browser opens, the editor confirms it there; KommasKorrektus waits (Abbrechen ends it).</summary>
+    private async void OnWebSignInClick(object? sender, RoutedEventArgs e)
+    {
+        if (_webSignIn is not null)
+        {
+            return;
+        }
+
+        WebMessage.Hide();
+        FormErrors.ShowError(this, null, "");
+        _webSignIn = new CancellationTokenSource();
+        LoadWeb();
+        try
+        {
+            if (await WebSyncService.ConnectInBrowserAsync(WebAddressBox.Text ?? "", WebDeviceNameBox.Text ?? "", start => Ui.Post(() => ShowWebCode(start)),
+                    Ui.OpenExternal, _webSignIn.Token))
+            {
+                WebMessage.Show("Verbunden. Verknüpfe jetzt ein Projekt mit einem Projekt der Website (Projekte › Bearbeiten › Allgemein).", InfoSeverity.Success);
+            }
+        }
+        catch (BusinessException exception)
+        {
+            if (!FormErrors.ShowError(this, exception.Field, exception.Message))
+            {
+                WebMessage.Show(exception.Message, InfoSeverity.Error);
+            }
+        }
+        finally
+        {
+            _webSignIn.Dispose();
+            _webSignIn = null;
+            Load();
+        }
+    }
+
+    /// <summary>The code of a started sign-in at the website, big, with the hint to confirm it there.</summary>
+    internal void ShowWebCode(KommasKorrektus.Core.Desktop.DesktopContract.LinkStart start)
+    {
+        _webBrowserAddress = start.VerificationUrl;
+        WebCodeText.Text = start.Code;
+        WebLoginActions.IsVisible = false;
+        WebCode.IsVisible = true;
+        FocusAfterLayout(WebCancelButton);
+    }
+
+    private void OnWebOpenLinkClick(object? sender, RoutedEventArgs e)
+    {
+        if (_webBrowserAddress is not null)
+        {
+            Ui.OpenExternal(_webBrowserAddress);
+        }
+    }
+
+    private void OnWebCancelClick(object? sender, RoutedEventArgs e) => _webSignIn?.Cancel();
+
+    private async void OnWebSyncNowClick(object? sender, RoutedEventArgs e)
+    {
+        WebSyncNowButton.IsEnabled = false;
+        try
+        {
+            await WebSyncService.SyncOnceAsync();
+            WebMessage.Show("Abgeglichen.", InfoSeverity.Success);
+        }
+        catch (BusinessException exception)
+        {
+            WebMessage.Show(exception.Message, InfoSeverity.Error);
+        }
+        finally
+        {
+            WebSyncNowButton.IsEnabled = true;
+            LoadWeb();
+        }
+    }
+
+    private async void OnWebDisconnectClick(object? sender, RoutedEventArgs e)
+    {
+        if (!await ConfirmDialog.AskAsync(Ui.WindowOf(this), "Von der Website abmelden?",
+                "Dieser Computer gleicht nicht mehr mit der Website ab. Die Verknüpfungen der Projekte und alles auf diesem Computer bleiben; nach einer neuen Anmeldung geht es weiter.",
+                "Abmelden", isDestructive: true))
+        {
+            return;
+        }
+
+        await WebSyncService.DisconnectAsync();
+        WebMessage.Show("Abgemeldet.", InfoSeverity.Info);
+        Load();
     }
 
     /// <summary>The first way: MatCloud shows a code, the browser opens, the person confirms it there; KommasKorrektus waits (Abbrechen ends it).</summary>

@@ -78,7 +78,7 @@ public sealed class ShellFactory(ICurrentUser user, NavCounts counts, IHttpConte
                 UserName = name,
                 UserRole = "Kundenzugang",
                 UserLine = principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "",
-                UserMenu = UserMenu(),
+                UserMenu = UserMenu(staff: false),
                 Version = $"KommasKorrektus {AppVersion.Current}",
                 Theme = theme,
                 HomeHref = "/Portal",
@@ -98,7 +98,7 @@ public sealed class ShellFactory(ICurrentUser user, NavCounts counts, IHttpConte
             UserName = name,
             UserRole = user.IsAdmin ? "Administrator" : "Lektorat",
             UserLine = principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "",
-            UserMenu = UserMenu(),
+            UserMenu = UserMenu(staff: true),
             Version = $"KommasKorrektus {AppVersion.Current}",
             Theme = theme,
         };
@@ -180,10 +180,12 @@ public sealed class ShellFactory(ICurrentUser user, NavCounts counts, IHttpConte
         ]),
     ]);
 
-    private static List<UserMenuItem> UserMenu() =>
+    /// <summary>The menu of the account; the desktop app is for the staff only (a client never connects one).</summary>
+    private static List<UserMenuItem> UserMenu(bool staff) =>
     [
         new("Mein Konto", "/Account/Profile", "user"),
         new("Sicherheit", "/Account/Security", "shield"),
+        .. (staff ? new[] { new UserMenuItem("Desktop-App", "/Account/Desktop", "monitor") } : []),
         new("Abmelden", "/Account/Logout", "logout", Danger: true, SeparatorBefore: true, Post: true),
     ];
 }

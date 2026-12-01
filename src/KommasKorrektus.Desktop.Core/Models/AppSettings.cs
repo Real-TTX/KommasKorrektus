@@ -107,7 +107,31 @@ public sealed record AppSettings
     /// <summary>The sample project was offered once (first start).</summary>
     public bool SampleOffered { get; init; }
 
+    /// <summary>This installation (its data folder), made once: the device that keeps a linked project the same with the website (<c>Project.WebSyncDevice</c>).</summary>
+    public Guid InstallId { get; init; }
+
     public CloudSettings Cloud { get; init; } = new();
+
+    public WebSettings Web { get; init; } = new();
+}
+
+/// <summary>The sign-in at the website (<see cref="AppSettings.WebAddress"/>). The device token is stored protected (DPAPI / Keychain), not in here.</summary>
+public sealed record WebSettings
+{
+    /// <summary>The address the device was signed in at (signing in again is needed when the address changes).</summary>
+    public string Address { get; init; } = "";
+
+    public string Email { get; init; } = "";
+
+    public string DisplayName { get; init; } = "";
+
+    public string DeviceName { get; init; } = "";
+
+    public long DeviceId { get; init; }
+
+    public string ProtectedToken { get; init; } = "";
+
+    public bool IsConnected => Address.Length > 0 && DeviceId > 0;
 }
 
 /// <summary>The connection to MatCloud (ThixCloud). The device token is stored protected (DPAPI / Keychain), not in here.</summary>

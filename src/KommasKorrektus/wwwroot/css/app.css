@@ -440,3 +440,6 @@ html.kk-focus .kk-editor__side, html.kk-focus .kk-editor__original { top: calc(v
 .kk-pages__side { min-width: 0; }
 .kk-pages__title { font-size: var(--mat-fs-md); margin: 0 0 var(--mat-space-2); }
 @media (max-width: 900px) { .kk-pages { grid-template-columns: minmax(0, 1fr); } }
+
+/* The code a desktop app shows, to compare (Account/Desktop). */
+.kk-desktop-code { font-size: 1.75rem; font-weight: 600; letter-spacing: .2em; color: var(--mat-accent-text); margin: var(--mat-space-3) 0; }
