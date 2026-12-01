@@ -1,0 +1,15 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="KommasKorrektus.Desktop.App"
+             Name="KommasKorrektus"
+             RequestedThemeVariant="Default">
+  <!--
+    The look is MatDesktop's (MatDesktop/, copied from MatDesign): App.Initialize installs its theme with KommasKorrektus's accent
+    (Fluent in the colours of the tokens, a brush per token in light and dark, the control themes of the flat look, the
+    icons of the sprite, the lists and choices; every window takes the app's icon from it).
+  -->
+  <Application.Styles>
+    <!-- The editor of a document (AvaloniaEdit): the template of its text area and its search panel (resolved at compile time: safe to trim). -->
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+  </Application.Styles>
+</Application>

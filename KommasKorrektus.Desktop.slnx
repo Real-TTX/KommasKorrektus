@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KommasKorrektus.Core/KommasKorrektus.Core.csproj" />
+    <Project Path="src/KommasKorrektus.Desktop.Core/KommasKorrektus.Desktop.Core.csproj" />
+    <Project Path="src/KommasKorrektus.Desktop/KommasKorrektus.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj" />
+  </Folder>
+</Solution>

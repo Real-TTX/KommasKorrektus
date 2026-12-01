@@ -1,0 +1,134 @@
+namespace KommasKorrektus.Desktop.Core.Models;
+
+public enum ThemeChoice
+{
+    System = 0,
+    Light = 1,
+    Dark = 2,
+}
+
+/// <summary>The typeface of the editor.</summary>
+public enum EditorFont
+{
+    /// <summary>A book face (Georgia / Iowan Old Style / Cambria).</summary>
+    Serif = 0,
+
+    /// <summary>The face of the system (Segoe UI / SF Pro).</summary>
+    Sans = 1,
+
+    /// <summary>Typewriter (Courier New) – like a standard manuscript page.</summary>
+    Mono = 2,
+}
+
+/// <summary>How the changes against the version before are shown in the editor (the web app's <c>Alle</c> / <c>Einfach</c> / <c>Aus</c>).</summary>
+public enum ChangeMarking
+{
+    /// <summary>New words marked, a pin where words were taken away, a bar at the margin.</summary>
+    All = 0,
+
+    /// <summary>Only the bar at the margin of a changed paragraph.</summary>
+    Simple = 1,
+
+    Off = 2,
+}
+
+/// <summary>The settings of this computer (settings.json). Only <see cref="Business.SettingsService"/> writes them.</summary>
+public sealed record AppSettings
+{
+    public static readonly IReadOnlyList<int> FontSizeChoices = [13, 14, 15, 16, 17, 18, 20, 22, 24];
+    public static readonly IReadOnlyList<double> LineSpacingChoices = [1.3, 1.5, 1.7, 2.0];
+    public static readonly IReadOnlyList<int> TextWidthChoices = [560, 680, 780, 900, 0];
+    public static readonly IReadOnlyList<int> AutosaveChoices = [2, 5, 10, 30, 0];
+
+    public ThemeChoice Theme { get; init; } = ThemeChoice.System;
+
+    /// <summary>The name written as the author of the tracked changes and comments of a Word export ("" = the name of the user of this computer).</summary>
+    public string AuthorName { get; init; } = "";
+
+    // ---- Editor ---------------------------------------------------------------------------------------------------
+
+    public EditorFont EditorFont { get; init; } = EditorFont.Serif;
+
+    public int EditorFontSize { get; init; } = 16;
+
+    public double LineSpacing { get; init; } = 1.5;
+
+    /// <summary>The width of the text column in pixels (0 = the whole width).</summary>
+    public int TextWidth { get; init; } = 780;
+
+    /// <summary>Seconds of quiet after which the editor saves by itself (0 = only with Strg+S).</summary>
+    public int AutosaveSeconds { get; init; } = 2;
+
+    public ChangeMarking ChangeMarking { get; init; } = ChangeMarking.All;
+
+    /// <summary>The check marks what it finds in the text while writing.</summary>
+    public bool MarkCheckWhileWriting { get; init; } = true;
+
+    /// <summary>The rules of the check that are switched off (ids of <c>ProofCheck.Rules</c>).</summary>
+    public IReadOnlyList<string> DisabledCheckRules { get; init; } = [];
+
+    /// <summary>Paragraph marks (¶) and line breaks (↵) are shown.</summary>
+    public bool ShowParagraphMarks { get; init; }
+
+    // ---- Web ------------------------------------------------------------------------------------------------------
+
+    /// <summary>The address of KommasKorrektus on the server (the web app: customers, time, offers, invoices, share links). Empty = not used.</summary>
+    public string WebAddress { get; init; } = "";
+
+    // ---- Updates --------------------------------------------------------------------------------------------------
+
+    public bool CheckForUpdates { get; init; } = true;
+
+    /// <summary>Full auto update: install new versions without asking (on by default, the setup offers it).</summary>
+    public bool InstallUpdatesAutomatically { get; init; } = true;
+
+    // ---- Remembered -----------------------------------------------------------------------------------------------
+
+    /// <summary>Size of the main window (device-independent pixels).</summary>
+    public double WindowWidth { get; init; } = 1360;
+
+    public double WindowHeight { get; init; } = 860;
+
+    /// <summary>The width of the panel at the right of the editor.</summary>
+    public double SidePanelWidth { get; init; } = 340;
+
+    /// <summary>The panel at the right of the editor is shown.</summary>
+    public bool IsSidePanelShown { get; init; } = true;
+
+    /// <summary>The menu at the left of the main window is folded to its icons.</summary>
+    public bool IsSidebarCollapsed { get; init; }
+
+    /// <summary>The project that was open last (opened again at start).</summary>
+    public Guid? LastProjectId { get; init; }
+
+    /// <summary>The document that was open last per project.</summary>
+    public IReadOnlyDictionary<Guid, Guid> LastDocumentByProject { get; init; } = new Dictionary<Guid, Guid>();
+
+    /// <summary>The sample project was offered once (first start).</summary>
+    public bool SampleOffered { get; init; }
+
+    public CloudSettings Cloud { get; init; } = new();
+}
+
+/// <summary>The connection to MatCloud (ThixCloud). The device token is stored protected (DPAPI / Keychain), not in here.</summary>
+public sealed record CloudSettings
+{
+    /// <summary>The address of the cloud, e.g. https://cloud.example.com. Empty = not connected.</summary>
+    public string ServerUrl { get; init; } = "";
+
+    public string UserName { get; init; } = "";
+
+    public string DisplayName { get; init; } = "";
+
+    public string DeviceName { get; init; } = "";
+
+    public long DeviceId { get; init; }
+
+    /// <summary>The highest revision of the account this computer has applied.</summary>
+    public long LastRevision { get; init; }
+
+    /// <summary>The device token, protected for this user (Windows DPAPI); on macOS it lives in the Keychain.</summary>
+    public string ProtectedToken { get; init; } = "";
+
+    public bool IsConnected => ServerUrl.Length > 0 && DeviceId > 0;
+}

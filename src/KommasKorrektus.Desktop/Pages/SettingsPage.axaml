@@ -1,0 +1,266 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mat="using:MatDesktop"
+             xmlns:controls="using:KommasKorrektus.Desktop.Controls"
+             x:Class="KommasKorrektus.Desktop.Pages.SettingsPage">
+  <!-- Settings in tabs: Allgemein | Editor | Prüfung | Website | Cloud | Updates | Erweitert. A switch applies at once (like macOS). -->
+  <Border Background="{DynamicResource Mat.Surface}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="28,22,28,28" MaxWidth="820" HorizontalAlignment="Left">
+        <TextBlock Text="Einstellungen" Theme="{StaticResource MatText.PageTitle}" />
+        <TextBlock x:Name="PolicyNote" Theme="{StaticResource MatText.Muted}" Margin="0,4,0,0" IsVisible="False"
+                   Text="Von deiner Organisation festgelegt: was eine Richtlinie bestimmt, ist hier ausgeschaltet." />
+        <controls:InfoBar x:Name="PageMessage" Margin="0,14,0,0" />
+
+        <TabControl x:Name="Tabs" Margin="0,12,0,0">
+          <!-- ===== General ===== -->
+          <TabItem x:Name="GeneralTabItem" Header="Allgemein">
+            <StackPanel>
+              <mat:MatSettingRow Title="Bei der Anmeldung starten" Description="KommasKorrektus startet unsichtbar im Infobereich / in der Menüleiste und gleicht deine Projekte mit der Cloud ab.">
+                <ToggleSwitch x:Name="AutostartSwitch" OnContent="" OffContent="" AutomationProperties.Name="Bei der Anmeldung starten" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Erscheinungsbild">
+                <ComboBox x:Name="ThemeChoice" MinWidth="170" AutomationProperties.Name="Erscheinungsbild">
+                  <ComboBoxItem Content="Wie das System" />
+                  <ComboBoxItem Content="Hell" />
+                  <ComboBoxItem Content="Dunkel" />
+                </ComboBox>
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Dein Name in Word" BorderThickness="0"
+                                 Description="Steht im Word-Export als Autor der Änderungen und Kommentare. Leer: der Name deines Benutzerkontos.">
+                <TextBox x:Name="AuthorNameBox" MinWidth="220" AutomationProperties.Name="Dein Name in Word" />
+              </mat:MatSettingRow>
+              <mat:MatFormField controls:FormErrors.Field="AuthorName" Margin="0" />
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Editor ===== -->
+          <TabItem x:Name="EditorTabItem" Header="Editor">
+            <StackPanel>
+              <mat:MatSettingRow Title="Schrift" Description="Die Schrift des Editors. Der Export behält das Layout der Originaldatei.">
+                <ComboBox x:Name="FontChoice" MinWidth="200" AutomationProperties.Name="Schrift">
+                  <ComboBoxItem Content="Buchschrift (Serif)" />
+                  <ComboBoxItem Content="Systemschrift" />
+                  <ComboBoxItem Content="Schreibmaschine" />
+                </ComboBox>
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Schriftgröße">
+                <ComboBox x:Name="FontSizeChoice" MinWidth="120" AutomationProperties.Name="Schriftgröße" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Zeilenabstand">
+                <ComboBox x:Name="LineSpacingChoice" MinWidth="120" AutomationProperties.Name="Zeilenabstand" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Breite der Textspalte" Description="Eine schmale Spalte liest sich wie eine Buchseite.">
+                <ComboBox x:Name="TextWidthChoice" MinWidth="160" AutomationProperties.Name="Breite der Textspalte" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Automatisch speichern" Description="Nach so vielen Sekunden Pause; gespeichert wird in die Version in Arbeit.">
+                <ComboBox x:Name="AutosaveChoice" MinWidth="160" AutomationProperties.Name="Automatisch speichern" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Änderungen markieren" Description="Gegenüber der Version vorher: alle (neue Wörter grün, rote Stecknadel für Gestrichenes, Balken am Rand), einfach (nur der Balken) oder aus. Alt+M wechselt im Editor.">
+                <ComboBox x:Name="MarkingChoice" MinWidth="160" AutomationProperties.Name="Änderungen markieren">
+                  <ComboBoxItem Content="Alle" />
+                  <ComboBoxItem Content="Einfach" />
+                  <ComboBoxItem Content="Aus" />
+                </ComboBox>
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Steuerzeichen zeigen" BorderThickness="0" Description="Leerzeichen als ·, Absatzende als ¶ – hilft beim Korrektorat.">
+                <ToggleSwitch x:Name="MarksSwitch" OnContent="" OffContent="" AutomationProperties.Name="Steuerzeichen zeigen" />
+              </mat:MatSettingRow>
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Check ===== -->
+          <TabItem x:Name="CheckTabItem" Header="Prüfung">
+            <StackPanel>
+              <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,0,0,12" TextWrapping="Wrap"
+                         Text="Die Prüfung sucht, was ein Korrektorat sonst von Hand sucht – dieselben Regeln wie im Editor der Website. Gefundenes korrigierst du im Editor mit einem Klick (Seitenleiste › Prüfung, Alt+T)." />
+              <mat:MatSettingRow Title="Beim Schreiben markieren" Description="Funde werden im Text unterstrichen, auch wenn die Seitenleiste etwas anderes zeigt.">
+                <ToggleSwitch x:Name="MarkCheckSwitch" OnContent="" OffContent="" AutomationProperties.Name="Beim Schreiben markieren" />
+              </mat:MatSettingRow>
+              <TextBlock Text="Regeln" Theme="{StaticResource MatText.SectionTitle}" Margin="0,16,0,6" />
+              <StackPanel x:Name="RulesPanel" />
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Website ===== -->
+          <TabItem x:Name="WebTabItem" Header="Website">
+            <StackPanel>
+              <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,0,0,16" TextWrapping="Wrap"
+                         Text="Die Desktop-App ist dein Schreibtisch: Dokumente, Versionen, Vergleich, Prüfung und Export – auch ganz ohne Internet. Kunden, Arbeitszeit, Angebote und Rechnungen (mit ZUGFeRD / XRechnung), Freigabelinks für Autorinnen und das Kundenportal laufen über die Website von KommasKorrektus auf deinem Server." />
+              <controls:InfoBar x:Name="WebMessage" />
+              <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                <mat:MatFormField Label="Adresse der Website" controls:FormErrors.Field="WebAddress" Hint="z. B. https://lektorat.example.com – leer lassen, wenn du die Website nicht nutzt.">
+                  <TextBox x:Name="WebAddressBox" Watermark="https://" />
+                </mat:MatFormField>
+                <controls:ActionBar Margin="0,6,0,0">
+                  <Button x:Name="SaveWebButton" Theme="{StaticResource MatButton.Primary}" Click="OnSaveWebClick">
+                    <controls:IconLabel Icon="save" Text="Speichern" />
+                  </Button>
+                  <Button x:Name="OpenWebButton" Click="OnOpenWebClick">
+                    <controls:IconLabel Icon="external" Text="Website öffnen" />
+                  </Button>
+                </controls:ActionBar>
+              </StackPanel>
+              <TextBlock Text="Direkt zu" Theme="{StaticResource MatText.SectionTitle}" Margin="0,22,0,8" />
+              <WrapPanel x:Name="WebPagesPanel" />
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Cloud ===== -->
+          <TabItem x:Name="CloudTabItem" Header="Cloud">
+            <StackPanel>
+              <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,0,0,16"
+                         TextWrapping="Wrap" Text="Mit der MatCloud (der Cloud der Thix-Apps) sind deine Projekte auf allen PCs und Macs gleich: Dokumente mit allen Versionen und Originaldateien, Anmerkungen und Stilblätter. Schreibst du an zwei Geräten gleichzeitig am selben Text, geht nichts verloren – der zweite Text wird eine eigene Version." />
+              <controls:InfoBar x:Name="CloudMessage" />
+
+              <!-- Not connected: sign in, in the browser (every account, also MatIdentity) or with user name and password -->
+              <StackPanel x:Name="CloudLogin" MaxWidth="520" HorizontalAlignment="Left">
+                <mat:MatFormField Label="Adresse der Cloud" controls:FormErrors.Field="ServerUrl" Hint="Die Adresse deiner MatCloud, z. B. https://cloud.example.com">
+                  <TextBox x:Name="ServerUrlBox" Watermark="https://" />
+                </mat:MatFormField>
+                <mat:MatFormField Label="Name dieses Geräts" controls:FormErrors.Field="DeviceName" Hint="So erscheint dieser Computer in der MatCloud unter „Geräte“.">
+                  <TextBox x:Name="DeviceNameBox" />
+                </mat:MatFormField>
+
+                <!-- The first way: in the browser -->
+                <StackPanel x:Name="BrowserSignIn" Margin="0,6,0,0">
+                  <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,0,0,12" TextWrapping="Wrap"
+                             Text="Die Anmeldung öffnet sich im Browser: Melde dich dort an – mit deinem Konto der MatCloud oder über MatIdentity – und bestätige den Code, den KommasKorrektus dir zeigt." />
+                  <controls:ActionBar>
+                    <Button x:Name="BrowserConnectButton" Theme="{StaticResource MatButton.Primary}" Click="OnBrowserConnectClick" IsDefault="True">
+                      <controls:IconLabel Icon="globe" Text="Im Browser anmelden" />
+                    </Button>
+                    <Button x:Name="ShowPasswordSignInButton" Click="OnShowPasswordSignInClick">
+                      <controls:IconLabel Icon="key" Text="Mit Benutzername und Passwort" />
+                    </Button>
+                  </controls:ActionBar>
+                </StackPanel>
+
+                <!-- Waiting for the browser: the code to compare -->
+                <Border x:Name="BrowserCode" Theme="{StaticResource MatCard}" IsVisible="False" Margin="0,6,0,0">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="Dein Code" Theme="{StaticResource MatText.Muted}" />
+                    <SelectableTextBlock x:Name="BrowserCodeText" FontFamily="{DynamicResource Mat.Mono}" FontSize="{DynamicResource Mat.FontSize3xl}"
+                                         FontWeight="SemiBold" LetterSpacing="3" Foreground="{DynamicResource Mat.AccentText}" AutomationProperties.Name="Code" />
+                    <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="Bestätige den Code im Browser." />
+                    <TextBlock x:Name="BrowserCodeHint" Theme="{StaticResource MatText.Muted}" TextWrapping="Wrap"
+                               Text="Melde dich auf der Seite der MatCloud an und prüfe, dass dort derselbe Code steht. KommasKorrektus verbindet sich, sobald du bestätigt hast." />
+                    <controls:ActionBar Margin="0,4,0,0">
+                      <Button x:Name="OpenLinkButton" Click="OnOpenLinkClick">
+                        <controls:IconLabel Icon="external" Text="Seite erneut öffnen" />
+                      </Button>
+                      <Button x:Name="CancelLinkButton" Click="OnCancelLinkClick">
+                        <controls:IconLabel Icon="x" Text="Abbrechen" />
+                      </Button>
+                    </controls:ActionBar>
+                  </StackPanel>
+                </Border>
+
+                <!-- The second way: user name and password of a local account -->
+                <StackPanel x:Name="PasswordSignIn" IsVisible="False" Margin="0,6,0,0">
+                  <mat:MatFormField Label="Benutzername" controls:FormErrors.Field="UserName">
+                    <TextBox x:Name="UserNameBox" />
+                  </mat:MatFormField>
+                  <mat:MatFormField Label="Passwort" controls:FormErrors.Field="Password" Hint="Wird nur für die Anmeldung gebraucht und nicht gespeichert.">
+                    <TextBox x:Name="PasswordBox" PasswordChar="●" />
+                  </mat:MatFormField>
+                  <controls:ActionBar Margin="0,6,0,0">
+                    <Button x:Name="ConnectButton" Theme="{StaticResource MatButton.Primary}" Click="OnConnectClick">
+                      <controls:IconLabel Icon="login" Text="Anmelden" />
+                    </Button>
+                    <Button x:Name="ShowBrowserSignInButton" Click="OnShowBrowserSignInClick">
+                      <controls:IconLabel Icon="globe" Text="Im Browser anmelden" />
+                    </Button>
+                  </controls:ActionBar>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Connected: state and actions -->
+              <StackPanel x:Name="CloudConnected" IsVisible="False" Spacing="16">
+                <Border Theme="{StaticResource MatCard}" MaxWidth="560" HorizontalAlignment="Left">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                    <TextBlock Text="Cloud" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <SelectableTextBlock Grid.Column="1" x:Name="CloudServerText" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Text="Konto" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CloudAccountText" Margin="0,4" />
+                    <TextBlock Grid.Row="2" Text="Dieses Gerät" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" x:Name="CloudDeviceText" Margin="0,4" />
+                    <TextBlock Grid.Row="3" Text="Status" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="CloudStateText" Margin="0,4" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Text="Zuletzt" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" x:Name="CloudLastSyncText" Margin="0,4" />
+                  </Grid>
+                </Border>
+                <controls:ActionBar>
+                  <Button Theme="{StaticResource MatButton.Primary}" Click="OnSyncNowClick">
+                    <controls:IconLabel Icon="refresh" Text="Jetzt synchronisieren" />
+                  </Button>
+                  <Button Click="OnOpenCloudClick">
+                    <controls:IconLabel Icon="external" Text="Im Browser öffnen" />
+                  </Button>
+                  <Button x:Name="DisconnectButton" Theme="{StaticResource MatButton.Danger}" controls:ActionBar.Separated="True" Click="OnDisconnectClick">
+                    <controls:IconLabel Icon="logout" Text="Abmelden" />
+                  </Button>
+                </controls:ActionBar>
+              </StackPanel>
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Updates ===== -->
+          <TabItem x:Name="UpdatesTabItem" Header="Updates">
+            <StackPanel>
+              <Border Theme="{StaticResource MatCard}" MaxWidth="560" HorizontalAlignment="Left" Margin="0,0,0,14">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock Text="Installiert" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                  <TextBlock Grid.Column="1" x:Name="InstalledVersionText" Margin="0,4" />
+                  <TextBlock Grid.Row="1" Text="Kanal" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ChannelText" Margin="0,4" />
+                  <TextBlock Grid.Row="2" Text="Zuletzt geprüft" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="LastCheckText" Margin="0,4" />
+                </Grid>
+              </Border>
+              <controls:InfoBar x:Name="UpdateMessage" />
+              <ProgressBar x:Name="UpdateProgress" Theme="{StaticResource MatProgress}" IsVisible="False" Maximum="1" Margin="0,0,0,12" MaxWidth="560" HorizontalAlignment="Stretch" />
+              <controls:ActionBar Margin="0,0,0,10">
+                <Button x:Name="CheckUpdateButton" Click="OnCheckUpdateClick">
+                  <controls:IconLabel Icon="refresh" Text="Nach Updates suchen" />
+                </Button>
+                <Button x:Name="InstallUpdateButton" Theme="{StaticResource MatButton.Primary}" Click="OnInstallUpdateClick" IsVisible="False">
+                  <controls:IconLabel Icon="download" Text="Update installieren" />
+                </Button>
+                <Button Click="OnReleasePageClick">
+                  <controls:IconLabel Icon="external" Text="Versionen auf GitHub" />
+                </Button>
+              </controls:ActionBar>
+              <mat:MatSettingRow Title="Automatisch nach Updates suchen" Description="Beim Start und alle 6 Stunden, im eigenen Kanal (Release oder Nightly).">
+                <ToggleSwitch x:Name="CheckUpdatesSwitch" OnContent="" OffContent="" AutomationProperties.Name="Automatisch nach Updates suchen" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Updates automatisch installieren" BorderThickness="0"
+                                   Description="Full-Auto-Update: neue Versionen werden ohne Rückfrage installiert, KommasKorrektus startet danach neu im Hintergrund. Ungespeicherter Text wird vorher gespeichert.">
+                <ToggleSwitch x:Name="AutoInstallSwitch" OnContent="" OffContent="" AutomationProperties.Name="Updates automatisch installieren" />
+              </mat:MatSettingRow>
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Advanced ===== -->
+          <TabItem x:Name="AdvancedTabItem" Header="Erweitert">
+            <StackPanel>
+              <mat:MatSettingRow Title="Datenordner" x:Name="DataFolderRow">
+                <Button Click="OnOpenDataFolderClick">
+                  <controls:IconLabel Icon="external" Text="Öffnen" />
+                </Button>
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="Protokolle" x:Name="LogFolderRow" BorderThickness="0">
+                <Button Click="OnOpenLogFolderClick">
+                  <controls:IconLabel Icon="external" Text="Öffnen" />
+                </Button>
+              </mat:MatSettingRow>
+              <TextBlock Theme="{StaticResource MatText.Muted}" Margin="0,16,0,0" TextWrapping="Wrap"
+                         Text="Administratoren können KommasKorrektus per Richtlinie einschränken (LockConfiguration, DisableCloud, DisableUpdates) – unter Windows in HKLM\SOFTWARE\Policies\KommasKorrektus, unter macOS per Konfigurationsprofil info.schmoldt.kommaskorrektus." />
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

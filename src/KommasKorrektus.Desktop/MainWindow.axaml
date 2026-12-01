@@ -1,0 +1,37 @@
+<mat:MatWindow xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:mat="using:MatDesktop"
+               x:Class="KommasKorrektus.Desktop.MainWindow"
+               Title="KommasKorrektus" Width="1360" Height="860" MinWidth="900" MinHeight="560"
+               WindowStartupLocation="CenterScreen">
+  <!--
+    The one window of KommasKorrektus in MatDesktop's chrome: the title bar (DESK-03: logo and word mark, the open project and document in the middle,
+    the caption buttons on Windows, the traffic lights on macOS), the menu (DESK-04: Projekte, Dokumente, Editor, Vergleich, Exportieren, Einstellungen
+    below a line, at its foot the website, the cloud state, the version = About and the fold to a rail) and the page.
+  -->
+  <Grid RowDefinitions="Auto,*">
+    <mat:MatTitleBar x:Name="TitleBar" AppName="KommasKorrektus">
+      <mat:MatTitleBar.WordMark>
+        <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Mat.FontSizeXl}" FontWeight="SemiBold">
+          <Run Text="Kommas" /><Run Text="Korrektus" Foreground="{DynamicResource Mat.AccentText}" />
+        </TextBlock>
+      </mat:MatTitleBar.WordMark>
+      <mat:MatTitleBar.Center>
+        <!-- The open project and document: always in sight; a click leads to the documents -->
+        <Button x:Name="WorkButton" Theme="{StaticResource MatButton.Ghost}" HorizontalAlignment="Center" Click="OnWorkButtonClick"
+                AutomationProperties.Name="Offenes Projekt">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <mat:MatIcon Icon="briefcase" Size="16" VerticalAlignment="Center" />
+            <TextBlock x:Name="ProjectTitle" VerticalAlignment="Center" FontWeight="SemiBold" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="DocumentTitle" VerticalAlignment="Center" Foreground="{DynamicResource Mat.TextMuted}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+      </mat:MatTitleBar.Center>
+    </mat:MatTitleBar>
+
+    <Grid Grid.Row="1" x:Name="BodyGrid" ColumnDefinitions="Auto,*">
+      <mat:MatNav x:Name="Sidebar" AppName="KommasKorrektus" />
+      <ContentControl Grid.Column="1" x:Name="PageHost" />
+    </Grid>
+  </Grid>
+</mat:MatWindow>

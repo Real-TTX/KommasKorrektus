@@ -2,6 +2,8 @@
 
 A self-hosted editing studio and back office for manuscript editors: ASP.NET Core 10 Razor Pages, EF Core 10 on PostgreSQL 17,
 one container (port **2930**) plus a database. The user-facing text is **German**; code, comments and docs are English.
+Next to it the **desktop app** for Windows and macOS (Avalonia, `src/KommasKorrektus.Desktop*`, see the section *Desktop app* below and
+`desktop/README.md`): the text work standalone, the business side over the website, the data on every device through MatCloud.
 
 ## Commands
 
@@ -28,6 +30,8 @@ before driving the app.
 - `src/KommasKorrektus`: the web app. `Pages/<Area>/` (Razor Pages), `Services/`, `Controls/` (tag helpers `kk-*`), `UiKit/` (table,
   toolbar, pager, shell), `Data/` (EF model, migrations), `Storage/` (volume and SMB), `wwwroot/` (css, js, the MatDesign toolkit in `ui/`)
 - `tests/KommasKorrektus.Tests`: `Core/` unit tests, `Web/` unit tests, `Integration/` (real app against PostgreSQL / Samba)
+- `src/KommasKorrektus.Desktop.Core`, `src/KommasKorrektus.Desktop`, `tests/KommasKorrektus.Desktop.Tests`, `desktop/` (branding, tools,
+  README), `KommasKorrektus.Desktop.slnx`: the desktop app (its own solution: the Dockerfile and `KommasKorrektus.slnx` do not see it)
 
 ## Conventions
 
@@ -92,8 +96,48 @@ before driving the app.
 - `DocumentService.ImportAsync` adds the document but does not save: the caller saves
 - Dev compose has an explicit subnet (`10.253.30.0/24`): Docker runs out of default address pools on a machine with many stacks
 
+## Desktop app
+
+The editing desk for Windows and macOS: **.NET 10, Avalonia 11.3 with MatDesktop** (the desktop toolkit of MatDesign, a COPY in
+`src/KommasKorrektus.Desktop/MatDesktop`, never edit), **AvaloniaEdit** (the editor), **SQLite** (`kommaskorrektus.db`), the text engine of
+`KommasKorrektus.Core` (diff, DOCX / PDF import, Word export with tracked changes and comments, PDF, the check). The scaffolding (setup,
+OTA updates, autostart, tray, self test, snapshots, CI) comes from the Thix apps (ThixScribe). UI language German.
+
+```powershell
+dotnet build KommasKorrektus.Desktop.slnx                     # 0 warnings, 0 errors (net10.0-windows10.0.19041.0 on Windows, net10.0 elsewhere)
+dotnet test tests/KommasKorrektus.Desktop.Tests                # CoreTests, SyncTests (FakeCloud), PlatformTests, UiTests (headless, the snapshots too)
+dotnet run --project src/KommasKorrektus.Desktop -- --snapshot <folder>   # every window light and dark (docs/images/desktop has a choice)
+cd desktop/tools; npm install; node render-icons.js             # the logo (desktop/branding/*.svg) into png, ico and the app's Assets
+node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the MatCloud contract again (app id "komma", contract >= 1.11.0)
+```
+
+- **Standalone first**: everything of the text works without network. **MatCloud** (the cloud of the Thix apps, sibling repo `../MatCloud`,
+  app id `komma`, the general sync) keeps projects, documents, versions, remarks and the original files (in `FilePart`s of 1 MB, base64)
+  the same on every device. **The website** (`AppSettings.WebAddress`, `WebLinks`) is only linked: customers, time, offers, invoices,
+  share links and the portal are the web app's; the desktop app has no API to it yet.
+- **Same rules as the web app**: versions are passes (`DocumentService.SaveText` into the version in work, `ClosePass`, a customer's file
+  is a version of its own = the next round, `Restore` makes a new version); the editor fixes the version it compares with when it opens a
+  text (`DocumentService.ReferenceOf`) and moves it only on *Durchgang abschließen*. The check is `Core/Writing/ProofCheck.cs`, a port of
+  `wwwroot/js/proofcheck.js`: **change a rule on one side and change it on the other** (`ProofCheckParityTests` runs both with Node).
+  The places of a comparison for the editor are `DocumentDiff.CompareWithPlaces` (the `changes` of `textdiff.js`).
+- **Business layer = static classes** in `Desktop.Core/Business`; permission checks in `AccessGuard` (an archived project is read-only) and
+  `AccessPolicy` (machine policies). The UI never touches `KkStore`. Errors are `BusinessException(message, field)`, shown at the
+  `MatFormField` whose `FormErrors.Field` is that field. **Colours only from MatDesktop's theme**; the one value the app gives is its accent
+  `#A43BD0` (`UiTests.No_window_writes_a_colour_of_its_own`). Lists are `ListFrame` (toolbar above, actions below), forms have tabs.
+- **Sync conflicts**: a version in work changed here and elsewhere keeps both texts (the other one takes the version, this one becomes the
+  next, "Konflikt Gerät"); two versions of the same number (both closed a pass offline) are renumbered by id (`KkSyncItems`).
+  `Document.CurrentVersion/Words` follow the versions (`DocumentService.RefreshLatest`) without going up as a change of their own.
+- **Gotcha**: `SelectionChanged` is a routed event and **bubbles**: a handler on a `TabControl` hears every list and choice inside its tabs
+  (an analysis that changes them looped once) – check `e.Source`.
+- **Gotcha**: AvaloniaEdit shows one line per paragraph; U+2028 (a line break inside a paragraph, Shift+Enter) is drawn as ↵ by
+  `LineBreakGenerator`. The editor is as wide as the room; the column of the text is placed by the padding (`PlaceColumn`).
+- **Releases** of the desktop app are prefixed (the repository is shared): `desktop-release-channel`, `desktop-nightly-channel` (OTA feeds,
+  `UpdateService.ReleaseTag`), `desktop-v<version>`. `.github/workflows/desktop.yml` builds every branch (main release, dev nightly, the
+  rest local). The OTA download reads the releases without a token: the repository is public.
+
 ## Git
 
 Branches: `main` (release), `dev` (development). Commit and push **under the user's name** only: no `Co-Authored-By`
 trailer, no "Generated with" line. Ask before pushing. Versions: release `<major>.<minor>.<build>-<date>`, dev
-`nightly-<build>-<date>`, local `local-<date>` (`Directory.Build.props`, set by the GitHub Action).
+`nightly-<build>-<date>`, local `local-<date>` (`Directory.Build.props`, set by the GitHub Action; the desktop app shares major and minor,
+its build number is the run number of `desktop.yml`).

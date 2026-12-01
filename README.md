@@ -114,6 +114,18 @@ On a phone and in dark mode:
 
 More: [docs/FEATURES.md](docs/FEATURES.md) lists everything, area by area.
 
+## Desktop app (Windows and macOS)
+
+The text work also runs as a desktop app: projects with their style sheet, the import of Word, PDF and text, the editor with the
+changes against the version before (taken back with one click), the check, remarks, the comparison and every export – **on its own and
+offline**, with the same engine as the web app. With **MatCloud** the projects are the same on every PC and Mac; customers, working time,
+offers, invoices and share links stay on the **website**, which the app opens. Windows: `KommasKorrektusSetup.exe`, macOS: a dmg, both from the
+release `desktop-release-channel`; installed versions update themselves. Details, screenshots and the build: [desktop/README.md](desktop/README.md).
+
+| | |
+|---|---|
+| ![The desktop editor](docs/images/desktop/main-editor-light.png) **Desktop, editor**: changes, pins, remarks | ![The desktop check](docs/images/desktop/main-check-light.png) **Desktop, the check** |
+
 ## Quick start
 
 You need Docker with Compose. The release stack is one app and one database:

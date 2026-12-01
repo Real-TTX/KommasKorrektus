@@ -16,6 +16,15 @@
     <Authors>Matthias Schmoldt</Authors>
   </PropertyGroup>
 
+  <!--
+    The desktop app (src/KommasKorrektus.Desktop*, tests/KommasKorrektus.Desktop.Tests) uses the Windows target framework when it is built on
+    Windows: it brings the Windows APIs (shell links, DPAPI). On macOS it is plain net10.0. The web app and KommasKorrektus.Core stay net10.0.
+  -->
+  <PropertyGroup>
+    <DesktopTargetFramework Condition="'$(OS)' == 'Windows_NT'">net10.0-windows10.0.19041.0</DesktopTargetFramework>
+    <DesktopTargetFramework Condition="'$(OS)' != 'Windows_NT'">net10.0</DesktopTargetFramework>
+  </PropertyGroup>
+
   <!-- ============================================================= -->
   <!--  Versioning (single source of truth: Major/Minor below)        -->
   <!--                                                                 -->
@@ -57,5 +66,12 @@
   <PropertyGroup Condition="'$(Channel)' == 'local'">
     <InformationalVersion>local-$(BuildDate)</InformationalVersion>
   </PropertyGroup>
+
+  <!-- The running desktop app needs channel, build number and repository (update check, About page). -->
+  <ItemGroup>
+    <AssemblyMetadata Include="KommasKorrektusChannel" Value="$(Channel)" />
+    <AssemblyMetadata Include="KommasKorrektusBuildNumber" Value="$(BuildNumber)" />
+    <AssemblyMetadata Include="KommasKorrektusRepository" Value="Real-TTX/KommasKorrektus" />
+  </ItemGroup>
 
 </Project>

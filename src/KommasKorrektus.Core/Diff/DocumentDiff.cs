@@ -61,6 +61,22 @@ public sealed record DiffStats(int WordsAdded, int WordsRemoved, int WordsChange
     public static DiffStats None { get; } = new(0, 0, 0, 0);
 }
 
+/// <summary>A place in a text of paragraphs: the paragraph and the character in it (the length of the paragraph = its break).</summary>
+public readonly record struct TextPosition(int Paragraph, int Offset);
+
+/// <summary>
+/// One place where two texts differ: where it is in the old and in the new text (the end is exclusive) and the text on each side. A text that goes over a
+/// paragraph break holds the break as U+2029 (a paragraph split or joined); an empty side is something put in or taken away.
+/// </summary>
+public sealed record TextPlace(TextPosition OldFrom, TextPosition OldTo, TextPosition NewFrom, TextPosition NewTo, string OldText, string NewText)
+{
+    /// <summary>The paragraph break inside <see cref="OldText"/> and <see cref="NewText"/>.</summary>
+    public const char ParagraphBreak = (char)0x2029;
+}
+
+/// <summary>The rows of a comparison (as Word keeps them) and the places where the texts differ, from one run of the comparison.</summary>
+public sealed record TextComparison(IReadOnlyList<ParagraphDiff> Rows, IReadOnlyList<TextPlace> Places);
+
 /// <summary>
 /// Compares two versions of a text the way Visual Studio Code compares two files (<see cref="TextDiff"/>, the same as the browser's textdiff.js): the paragraphs first, then
 /// every stretch that differs character by character, so that a corrected letter is a corrected letter, a split paragraph is a break put in and the text after it goes on.
@@ -83,8 +99,24 @@ public static partial class DocumentDiff
     }
 
     public static IReadOnlyList<ParagraphDiff> Compare(IReadOnlyList<string> oldParagraphs, IReadOnlyList<string> newParagraphs)
+        => CompareWithPlaces(oldParagraphs, newParagraphs).Rows;
+
+    /// <summary>
+    /// The rows of <see cref="Compare"/> and, from the same comparison, the places where the texts differ (what an editor marks in the text and lists:
+    /// the browser's <c>textdiff.compare().changes</c>).
+    /// </summary>
+    public static TextComparison CompareWithPlaces(IReadOnlyList<string> oldParagraphs, IReadOnlyList<string> newParagraphs)
     {
         var result = TextDiff.Compare(oldParagraphs, newParagraphs);
+        var places = result.Changes.Select(c => new TextPlace(
+            new TextPosition(c.OldFrom.P, c.OldFrom.C), new TextPosition(c.OldTo.P, c.OldTo.C),
+            new TextPosition(c.NewFrom.P, c.NewFrom.C), new TextPosition(c.NewTo.P, c.NewTo.C),
+            c.OldText, c.NewText)).ToList();
+        return new TextComparison(RowsOf(result, oldParagraphs, newParagraphs), places);
+    }
+
+    private static IReadOnlyList<ParagraphDiff> RowsOf(TextDiff.Result result, IReadOnlyList<string> oldParagraphs, IReadOnlyList<string> newParagraphs)
+    {
         return [.. result.Rows.Select(r => new ParagraphDiff
         {
             Change = r.Kind switch { "same" => ParagraphChange.Unchanged, "ins" => ParagraphChange.Inserted, "del" => ParagraphChange.Deleted, _ => ParagraphChange.Modified },

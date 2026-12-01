@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The desktop app without its UI: models, business layer (static classes), the store (SQLite), the sync with MatCloud, setup, updates, autostart and
+    the native parts (shortcuts, window activation) for Windows and macOS. The text engine (diff, DOCX/PDF import and export, the check) is
+    KommasKorrektus.Core, the same the web app uses. Windows-only code is guarded by OperatingSystem.IsWindows() or [SupportedOSPlatform("windows")].
+    MatCloud/ is a COPY of the contract of MatCloud (routes, DTOs, MatCloudClient): never edited here, copied again with
+    node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core (see desktop/README.md).
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
+    <RootNamespace>KommasKorrektus.Desktop.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion Condition="'$(OS)' == 'Windows_NT'">10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KommasKorrektus.Desktop.Tests" />
+    <InternalsVisibleTo Include="KommasKorrektus" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- What the setup offers (SETUP-08): read by InstallerOptions, published in the update manifest by CI -->
+    <EmbeddedResource Include="installer.json" LogicalName="installer.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KommasKorrektus.Core\KommasKorrektus.Core.csproj" />
+  </ItemGroup>
+
+</Project>
