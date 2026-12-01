@@ -105,6 +105,8 @@ internal static class SelfTest
                 else if (format != ExportFormat.Text)
                 {
                     Ensure(Encoding.ASCII.GetString(result.Bytes, 0, 5) == "%PDF-", $"{format} does not start like a PDF");
+                    // QuestPDF's own font travels inside the single file (IncludeAllContentForSelfExtract): the proof sheet looks like the web app's
+                    Ensure(Encoding.ASCII.GetString(result.Bytes).Contains("Lato", StringComparison.Ordinal), $"{format} is not set in Lato");
                 }
             }
 

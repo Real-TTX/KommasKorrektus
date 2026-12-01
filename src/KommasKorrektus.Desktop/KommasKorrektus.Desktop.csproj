@@ -50,6 +50,8 @@
     <DefineConstants>$(DefineConstants);SINGLE_FILE</DefineConstants>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- QuestPDF's font (Lato, questpdf_fonts_lato.br) travels inside the one file: the setup copies only the program, and the PDFs look like the web app's. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
 
   <!-- macOS: the files go into KommasKorrektus.app/Contents/MacOS (scripts/package-macos.sh). -->
