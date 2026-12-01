@@ -1,4 +1,4 @@
-// MatCloud.Contract 1.11.0 – a copy from MatCloud, do not edit here
+// MatCloud.Contract 1.12.0 – a copy from MatCloud, do not edit here
 using System.Globalization;
 using System.Text.Json;
 

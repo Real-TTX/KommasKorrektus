@@ -109,7 +109,7 @@ dotnet build KommasKorrektus.Desktop.slnx                     # 0 warnings, 0 er
 dotnet test tests/KommasKorrektus.Desktop.Tests                # CoreTests, SyncTests (FakeCloud), WebSyncTests (FakeWeb), PlatformTests, UiTests (headless, the snapshots too)
 dotnet run --project src/KommasKorrektus.Desktop -- --snapshot <folder>   # every window light and dark (docs/images/desktop has a choice)
 cd desktop/tools; npm install; node render-icons.js             # the logo (desktop/branding/*.svg) into png, ico and the app's Assets
-node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the MatCloud contract again (app id "komma", contract >= 1.11.0)
+node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the MatCloud contract again (app id "komma", contract >= 1.12.0)
 ```
 
 - **Standalone first**: everything of the text works without network. **MatCloud** (the cloud of the Thix apps, sibling repo `../MatCloud`,
