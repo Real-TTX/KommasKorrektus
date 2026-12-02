@@ -157,6 +157,10 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   and the search for a face that has it made the first editor so slow that the macOS tests timed out; the margin bars start below it. **Vergleichen** (`EditorPage.SetBeside`,
   Alt+V) is a second, read-only `ManuscriptEditor` with the version before (`SetOldSide`); the two scroll together by
   `EditorPage.PairedParagraph` (by where paragraphs start), the side under the pointer leads.
+- **Gotcha**: a `DispatcherTimer` ticks only in the dispatcher's own loop, which the headless tests never run (`Settle` calls `RunJobs`):
+  the editor's analysis after typing is a `Task.Delay` that comes back through the queue (`EditorPage.AnalyzeAfterTypingAsync`), not a
+  timer. With a timer the tests got the marks only through an unrelated event a second later on Windows – and on macOS not at all.
+  `WaitUntil` fails where it waits, with the editor's state and log (`EditorState`).
 - **Gotcha**: a maximized `MatWindow` with its own title bar reaches 8 px past the screen on Windows; `MainWindow` keeps its content off
   that frame (`Padding = OffScreenMargin`), else the status bar of the editor is cut off (ThixGate had the same). Rows of buttons are
   `ActionBar`s: when they do not fit, every button after the first shows only its icon (ThixGate's rule) before they wrap.

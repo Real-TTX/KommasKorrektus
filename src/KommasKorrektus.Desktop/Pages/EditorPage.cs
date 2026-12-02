@@ -71,7 +71,6 @@ public sealed class EditorPage : UserControl, IWorkPage
     private readonly StyleSheetPanel _styleSheet = new(compact: true);
     private readonly Control _emptyView;
     private readonly Grid _editorView;
-    private readonly DispatcherTimer _analysisTimer = new() { Interval = AnalysisDelay };
     private readonly DispatcherTimer _autosaveTimer = new();
     private readonly HashSet<(int Paragraph, int From, string Found)> _skipped = [];
 
@@ -108,11 +107,6 @@ public sealed class EditorPage : UserControl, IWorkPage
 
         _editor.TextEdited += (_, _) => OnTextEdited();
         _editor.CaretMoved += (_, _) => UpdatePosition();
-        _analysisTimer.Tick += (_, _) =>
-        {
-            _analysisTimer.Stop();
-            _ = AnalyzeAsync();
-        };
         _autosaveTimer.Tick += (_, _) =>
         {
             _autosaveTimer.Stop();
@@ -836,8 +830,7 @@ public sealed class EditorPage : UserControl, IWorkPage
         }
 
         UpdateStatus();
-        _analysisTimer.Stop();
-        _analysisTimer.Start();
+        _ = AnalyzeAfterTypingAsync(_textVersion);
         var seconds = SettingsService.Get().AutosaveSeconds;
         _autosaveTimer.Stop();
         if (seconds > 0)
@@ -848,10 +841,20 @@ public sealed class EditorPage : UserControl, IWorkPage
     }
 
     /// <summary>Compares and checks the text again (at once for a small text, in the background for a long one).</summary>
-    private void Analyze()
+    private void Analyze() => _ = AnalyzeAsync();
+
+    /// <summary>
+    /// The analysis a moment after the last keystroke: only when nothing was typed meanwhile and nothing else analysed this text already. A delay that
+    /// comes back through the dispatcher's queue, not a DispatcherTimer – such a timer ticks only in the dispatcher's own loop, which a headless test
+    /// never runs while it waits, so on macOS the marks of a typed change never came there.
+    /// </summary>
+    private async Task AnalyzeAfterTypingAsync(int version)
     {
-        _analysisTimer.Stop();
-        _ = AnalyzeAsync();
+        await Task.Delay(AnalysisDelay);
+        if (version == _textVersion && _analyzedVersion != version)
+        {
+            await AnalyzeAsync();
+        }
     }
 
     private async Task AnalyzeAsync()
@@ -874,6 +877,12 @@ public sealed class EditorPage : UserControl, IWorkPage
         }
         catch (BusinessException)
         {
+            return;
+        }
+        catch (Exception exception)
+        {
+            // never lost in a task nobody awaits: the marks would just stay away without a word
+            Log.Error("Der Text ließ sich nicht vergleichen und prüfen", exception);
             return;
         }
 

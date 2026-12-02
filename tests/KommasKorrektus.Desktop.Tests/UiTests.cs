@@ -111,7 +111,7 @@ public sealed class UiTests
         // a change: marked against version 1, saved with Ctrl+S into version 2 (in work)
         var text = editor.Editor.Editor.Document;
         text.Insert(text.GetLineByNumber(1).Offset + 9, "laut ");
-        WaitUntil(window, () => editor.Changes.ItemCount == 1);
+        WaitUntil(window, () => editor.Changes.ItemCount == 1, () => EditorState(editor, data));
         Assert.Equal(1, editor.Changes.ItemCount);
         Assert.True(editor.IsDirty);
         editor.Editor.FocusText();
@@ -124,15 +124,15 @@ public sealed class UiTests
 
         // taking the change back
         editor.TakeBack(editor.Places[0]);
-        WaitUntil(window, () => editor.Changes.ItemCount == 0);
+        WaitUntil(window, () => editor.Changes.ItemCount == 0, () => EditorState(editor, data));
         Assert.Equal("Der Hund bellt.", editor.Editor.Paragraphs[0]);
 
         // the check: three dots become one sign
         editor.PanelTabs.SelectedIndex = 1;
-        WaitUntil(window, () => editor.Findings.ItemCount > 0);
+        WaitUntil(window, () => editor.Findings.ItemCount > 0, () => EditorState(editor, data));
         var ellipsis = editor.Findings.Items.OfType<KommasKorrektus.Core.Writing.ProofFinding>().Single(finding => finding.Rule == "ellipsis");
         editor.Fix(ellipsis);
-        WaitUntil(window, () => editor.Editor.Paragraphs[1].EndsWith('…'));
+        WaitUntil(window, () => editor.Editor.Paragraphs[1].EndsWith('…'), () => EditorState(editor, data));
         Assert.Equal("Die Katze schläft…", editor.Editor.Paragraphs[1]);
         Assert.True(editor.SaveNow());
 
@@ -159,7 +159,7 @@ public sealed class UiTests
         // "alte" becomes "junge": the new word green in the text, the old one struck through right before it – shown, never part of the text
         var text = editor.Editor.Editor.Document;
         text.Replace(4, "alte".Length, "junge");
-        WaitUntil(window, () => editor.Changes.ItemCount == 1);
+        WaitUntil(window, () => editor.Changes.ItemCount == 1, () => EditorState(editor, data));
         var ghost = Assert.Single(editor.Editor.Ghosts);
         Assert.Equal(("alte", 4), (ghost.Text, ghost.Offset));
         Assert.Equal(["Der junge Hund bellt laut.", "Die Katze schläft."], editor.Editor.Paragraphs);
@@ -508,14 +508,32 @@ public sealed class UiTests
         return window;
     }
 
-    /// <summary>Runs the dispatcher until the condition holds (background work), at most fifteen seconds (the first editor of a run on a slow runner).</summary>
-    private static void WaitUntil(Window window, Func<bool> condition)
+    /// <summary>
+    /// Runs the dispatcher until the condition holds (background work), at most fifteen seconds (the first editor of a run on a slow runner) – then the
+    /// test fails HERE, with what <paramref name="state"/> tells, instead of at a later check that only says "empty". A DispatcherTimer never ticks in
+    /// this loop (only the dispatcher's own loop fires timers); what a test waits for must come back through the queue.
+    /// </summary>
+    private static void WaitUntil(Window window, Func<bool> condition, Func<string>? state = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition() && watch.Elapsed < TimeSpan.FromSeconds(15))
+        while (!condition())
         {
+            if (watch.Elapsed >= TimeSpan.FromSeconds(15))
+            {
+                Assert.Fail($"Waited {watch.Elapsed.TotalSeconds:0.0} s in vain. {state?.Invoke()}");
+            }
+
             Settle(window);
         }
+    }
+
+    /// <summary>What the editor knows, and the app's log, for the message of a wait that ran out (on a runner nobody can look at).</summary>
+    private static string EditorState(EditorPage editor, TestData data)
+    {
+        object? Field(string name) => typeof(EditorPage).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(editor);
+        var logs = Directory.GetFiles(data.Folder, "*.log", SearchOption.AllDirectories).Select(File.ReadAllText);
+        return $"Text version {Field("_textVersion")}, analysed {Field("_analyzedVersion")}, changes {editor.Changes.ItemCount}, findings {editor.Findings.ItemCount}, " +
+               $"paragraphs [{string.Join(" | ", editor.Editor.Paragraphs)}]\nLog:\n{string.Join("\n", logs)}";
     }
 
     private static void Settle(Window window, bool waitLonger = false)
