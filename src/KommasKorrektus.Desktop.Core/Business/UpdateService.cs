@@ -31,8 +31,9 @@ public sealed record UpdateCheckResult(bool IsUpdateAvailable, string Message, U
 
 /// <summary>
 /// Over-the-air updates from GitHub releases. Each channel has one rolling release whose files every build
-/// replaces: "desktop-release-channel" (branch main) and "desktop-nightly-channel" (branch dev; the repository is shared with the web app). A build only looks at its own channel;
-/// local builds never update themselves.
+/// replaces: "release-channel" (branch main) and "nightly-channel" (branch dev) – the names every Thix app uses, so the ThixLauncher
+/// (AppCatalog, FeedKind.ChannelManifest) installs and updates KommasKorrektus from the same releases. A build only looks at its own
+/// channel; local builds never update themselves.
 ///
 /// Windows: the package is the new KommasKorrektus.exe itself, started with "--update" (InstallService): it ends the running
 /// KommasKorrektus, replaces the program file and starts KommasKorrektus again in the tray.
@@ -59,7 +60,7 @@ public static class UpdateService
         (OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux") + "-" +
         (RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64");
 
-    public static string ReleaseTag(string channel) => $"desktop-{channel}-channel";
+    public static string ReleaseTag(string channel) => $"{channel}-channel";
 
     public static string ManifestUrl(string channel) =>
         $"https://github.com/{AppInfo.Repository}/releases/download/{ReleaseTag(channel)}/{ManifestFileName}";

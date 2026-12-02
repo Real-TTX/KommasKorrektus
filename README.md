@@ -122,8 +122,8 @@ offline**, with the same engine as the web app. With **MatCloud** the projects a
 **website** (a code confirmed in the browser, *Mein Konto › Desktop-App*), a project of the app **linked** with a project of the website
 stays the same on both sides, automatically and in both directions: documents with all versions and Word files, remarks, the style
 sheet, and the working time the desktop editor records. Customers, offers, invoices and share links stay on the website, which the app
-opens. Windows: `KommasKorrektusSetup.exe`, macOS: a dmg, both from the release `desktop-release-channel`; installed versions update
-themselves. Details, screenshots and the build: [desktop/README.md](desktop/README.md).
+opens. Windows: `KommasKorrektusSetup.exe`, macOS: a dmg, both from the release `release-channel`, or through the ThixLauncher
+for the accounts the store on thixapps.de grants it to; installed versions update themselves. Details, screenshots and the build: [desktop/README.md](desktop/README.md).
 
 | | |
 |---|---|

@@ -146,9 +146,11 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   (an analysis that changes them looped once) – check `e.Source`.
 - **Gotcha**: AvaloniaEdit shows one line per paragraph; U+2028 (a line break inside a paragraph, Shift+Enter) is drawn as ↵ by
   `LineBreakGenerator`. The editor is as wide as the room; the column of the text is placed by the padding (`PlaceColumn`).
-- **Releases** of the desktop app are prefixed (the repository is shared): `desktop-release-channel`, `desktop-nightly-channel` (OTA feeds,
-  `UpdateService.ReleaseTag`), `desktop-v<version>`. `.github/workflows/desktop.yml` builds every branch (main release, dev nightly, the
-  rest local). The OTA download reads the releases without a token: the repository is public.
+- **Releases** of the desktop app: the rolling OTA feeds have the names of every Thix app, `release-channel` and `nightly-channel`
+  (`UpdateService.ReleaseTag`), because the **ThixLauncher** reads them too (KommasKorrektus is in its `AppCatalog`, hidden by the rule
+  "Nur freigegeben" of the store on thixapps.de: only granted accounts see it); only the versioned releases are prefixed, `desktop-v<version>`
+  (the repository is shared with the web app). `.github/workflows/desktop.yml` builds every branch (main release, dev nightly, the rest
+  local), macOS on `macos-15-intel`. The OTA download reads the releases without a token: the repository is public.
 
 ## Git
 
