@@ -654,9 +654,11 @@ public sealed class ManuscriptEditor : UserControl
     }
 
     /// <summary>
-    /// The room between paragraphs, as on a page: at the start of every paragraph but the first a zero-width space of no length in the text, in a larger
-    /// size – the first line of the paragraph grows, mostly above its letters. (AvaloniaEdit knows no spacing between paragraphs. An inline control
-    /// would do it too, but it switches the line spacing off for the whole paragraph: a text run keeps every line as high as the others.)
+    /// The room between paragraphs, as on a page: at the start of every paragraph but the first an invisible character of no width and no length in the
+    /// text, in a larger size – the first line of the paragraph grows, mostly above its letters. (AvaloniaEdit knows no spacing between paragraphs. An
+    /// inline control would do it too, but it switches the line spacing off for the whole paragraph: a text run keeps every line as high as the
+    /// others.) The character is the soft hyphen, which every text face has: a zero-width space is missing in Georgia, and looking for a face that
+    /// has it at every line made the first editor of a run so slow that the tests on macOS timed out.
     /// </summary>
     private sealed class ParagraphSpacer(ManuscriptEditor owner) : VisualLineElementGenerator
     {
@@ -672,10 +674,10 @@ public sealed class ManuscriptEditor : UserControl
             // whole paragraph), higher above the line than below it, as letters are
             var properties = new VisualLineElementTextRunProperties(CurrentContext.GlobalTextRunProperties);
             properties.SetFontRenderingEmSize(properties.FontRenderingEmSize + owner.ParagraphSpacing * owner.SpacerScale);
-            return new GhostElement(ZeroWidthSpace, properties);
+            return new GhostElement(SoftHyphen, properties);
         }
 
-        private const string ZeroWidthSpace = "​";
+        private static readonly string SoftHyphen = ((char)0x00AD).ToString();
     }
 
     /// <summary>How much larger the spacer's size is than the room it should make (the line's own spacing takes part of it).</summary>

@@ -508,11 +508,11 @@ public sealed class UiTests
         return window;
     }
 
-    /// <summary>Runs the dispatcher until the condition holds (background work), at most five seconds.</summary>
+    /// <summary>Runs the dispatcher until the condition holds (background work), at most fifteen seconds (the first editor of a run on a slow runner).</summary>
     private static void WaitUntil(Window window, Func<bool> condition)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition() && watch.Elapsed < TimeSpan.FromSeconds(5))
+        while (!condition() && watch.Elapsed < TimeSpan.FromSeconds(15))
         {
             Settle(window);
         }

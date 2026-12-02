@@ -153,7 +153,8 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   end of a paragraph and goes on after them. They must be **text runs** (`GhostElement`, `TextCharacters`): an inline CONTROL
   (`InlineObjectElement`) switches AvaloniaEdit's line spacing (`LineHeightFactor`) off for the whole paragraph, and a
   `FormattedTextElement` brings its own line height – both made lines of different heights. The room between paragraphs is a
-  zero-width space in a larger size at the start of each paragraph; the margin bars start below it. **Vergleichen** (`EditorPage.SetBeside`,
+  soft hyphen (in every face, invisible, no width) in a larger size at the start of each paragraph – a zero-width space is missing in Georgia,
+  and the search for a face that has it made the first editor so slow that the macOS tests timed out; the margin bars start below it. **Vergleichen** (`EditorPage.SetBeside`,
   Alt+V) is a second, read-only `ManuscriptEditor` with the version before (`SetOldSide`); the two scroll together by
   `EditorPage.PairedParagraph` (by where paragraphs start), the side under the pointer leads.
 - **Gotcha**: a maximized `MatWindow` with its own title bar reaches 8 px past the screen on Windows; `MainWindow` keeps its content off
