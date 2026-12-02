@@ -53,6 +53,7 @@ public static class SettingsService
             WindowHeight = Math.Clamp(next.WindowHeight, 480, 3000),
             SidePanelWidth = Math.Clamp(next.SidePanelWidth, 240, 700),
             IsSidePanelShown = next.IsSidePanelShown,
+            ShowsVersionBeside = next.ShowsVersionBeside,
             IsSidebarCollapsed = next.IsSidebarCollapsed,
             LastProjectId = next.LastProjectId,
             LastDocumentByProject = next.LastDocumentByProject,

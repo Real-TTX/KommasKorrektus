@@ -32,10 +32,12 @@ import, the Word export with tracked changes, the check).
 - **Versions are passes**, as in the web app: saves (Strg+S, autosave) go into the version in work, *Durchgang abschließen* closes it,
   the next change begins the next version. A file the customer sends back is a version of its own (*Datei vom Kunden …*, the next
   round). Restoring makes a new version; nothing is ever deleted.
-- **Editor** (AvaloniaEdit): the text, one line per paragraph, in a column of the chosen width. What changed against the version
-  before is marked while you write (new words green, a red pin where words went – its tool tip says what stood there –, a bar at
-  the margin; *alle / einfach / aus*, Alt+M), listed in the panel, walked through with Alt+N / Alt+P and **taken back** with one
-  click. Find and replace (Strg+F, Strg+H), remarks on a paragraph or on selected words (Strg+Alt+K), Shift+Enter for a line break.
+- **Editor** (AvaloniaEdit): the text on a **sheet** on the desk, in a column of the chosen width with room between the paragraphs.
+  What changed against the version before is marked while you write **as Word shows tracked changes**: new words green, the words
+  that went struck through in red where they stood (shown, never part of the text), a bar at the margin (*alle / einfach / aus*,
+  Alt+M); listed in the panel, walked through with Alt+N / Alt+P and **taken back** with one click. **Vergleichen** (Alt+V) puts the
+  version before beside the text, what was taken away marked there; both scroll together, paragraph by paragraph. Find and replace
+  (Strg+F, Strg+H), remarks on a paragraph or on selected words (Strg+Alt+K), Shift+Enter for a line break.
 - **Prüfung** (Alt+T): the rules of the web editor (`proofcheck.js`, ported to `Core/Writing/ProofCheck.cs`; a parity test holds both
   together): double spaces, spaces around punctuation, German quotation marks, the ellipsis, dashes, protected spaces, a word twice,
   empty paragraphs, names that differ a letter from the style sheet – corrected one by one or a whole rule at once (one step of undo).
@@ -72,7 +74,8 @@ import, the Word export with tracked changes, the check).
 |---|---|
 | ![Projects](../docs/images/desktop/main-projects-light.png) **Projekte** | ![Documents](../docs/images/desktop/main-documents-light.png) **Dokumente** of a project |
 | ![Versions](../docs/images/desktop/main-document-light.png) **Versionen**: passes, files of the customer | ![Check](../docs/images/desktop/main-check-light.png) **Prüfung** in the editor |
-| ![Comparison](../docs/images/desktop/main-compare-light.png) **Vergleich** | ![Export](../docs/images/desktop/main-export-light.png) **Exportieren** |
+| ![Beside](../docs/images/desktop/main-editor-beside-light.png) **Vergleichen** in the editor: the version before beside the text | ![Comparison](../docs/images/desktop/main-compare-light.png) **Vergleich** |
+| ![Export](../docs/images/desktop/main-export-light.png) **Exportieren** | ![Remarks](../docs/images/desktop/main-remarks-light.png) **Anmerkungen** in the editor |
 | ![Style sheet](../docs/images/desktop/main-stylesheet-light.png) **Stilblatt** | ![Website](../docs/images/desktop/main-web-light.png) **Website**: the business side |
 | ![Editor dark](../docs/images/desktop/main-editor-dark.png) dark | ![Setup](../docs/images/desktop/setup-welcome-light.png) **Setup** (Windows) |
 

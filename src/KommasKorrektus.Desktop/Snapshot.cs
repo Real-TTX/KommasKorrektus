@@ -42,7 +42,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-projects", "main-project", "main-stylesheet", "main-documents", "main-document", "main-editor", "main-check", "main-remarks", "main-compare",
+        "main-projects", "main-project", "main-stylesheet", "main-documents", "main-document", "main-editor", "main-check", "main-remarks", "main-editor-beside", "main-compare",
         "main-export", "main-settings", "main-editor-settings", "main-web", "main-cloud", "main-cloud-code", "main-about", "main-folded", "toast",
     ];
 
@@ -232,6 +232,14 @@ internal static class Snapshot
         Settle(window, waitLonger: true);
         Save(window, folder, $"main-remarks-{theme}.png", report);
         window.EditorPage.PanelTabs.SelectedIndex = 0;
+
+        // "Vergleichen": the version before beside the text, the panel folded away
+        window.EditorPage.SetBeside(true);
+        window.EditorPage.SetPanelVisible(false);
+        Settle(window, waitLonger: true);
+        Save(window, folder, $"main-editor-beside-{theme}.png", report);
+        window.EditorPage.SetBeside(false);
+        window.EditorPage.SetPanelVisible(true);
 
         window.ShowCompare(1, DocumentService.Latest(chapter.Id).Number);
         Settle(window, waitLonger: true);

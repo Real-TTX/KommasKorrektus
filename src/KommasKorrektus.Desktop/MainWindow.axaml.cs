@@ -320,6 +320,20 @@ public partial class MainWindow : MatWindow
         }
     }
 
+    /// <summary>
+    /// Maximized, the window with its own title bar reaches past the screen by the frame Windows hides (8 pixels on every side): the
+    /// content keeps that much away, else the caption buttons and the status bar of the editor are cut off (ThixGate had the same;
+    /// MatDesktop's MatWindow should do this itself – done here until it does).
+    /// </summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty || change.Property == OffScreenMarginProperty)
+        {
+            Padding = WindowState == WindowState.Maximized ? OffScreenMargin : default;
+        }
+    }
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         // The X (and Alt+F4) only hides: KommasKorrektus keeps running in the tray / menu bar.

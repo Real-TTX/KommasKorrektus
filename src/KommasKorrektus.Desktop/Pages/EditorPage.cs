@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using MatDesktop;
 using KommasKorrektus.Core.Diff;
@@ -38,7 +39,13 @@ public sealed class EditorPage : UserControl, IWorkPage
     private readonly Button _searchButton = PageParts.IconButton("search", "Suchen (Strg+F)");
     private readonly Button _replaceButton = PageParts.IconButton("refresh", "Suchen und ersetzen (Strg+H)");
     private readonly Button _remarkButton = PageParts.IconButton("message-square", "Anmerkung (Strg+Alt+K)");
-    private readonly Button _compareButton = PageParts.IconButton("copy", "Mit der Version vorher vergleichen");
+    private readonly Button _compareButton = PageParts.Button("copy", "Vergleichen", tip: "Die Version davor neben dem Text zeigen (Alt+V)");
+    private readonly ManuscriptEditor _beside = new();
+    private readonly Border _besideHost = new() { BorderThickness = new Thickness(0, 0, 1, 0), IsVisible = false };
+    private readonly ColumnDefinition _besideColumn = new(new GridLength(0));
+    private readonly TextBlock _besideCaption = new TextBlock { Margin = new Thickness(20, 10, 20, 0), IsVisible = false, TextTrimming = TextTrimming.CharacterEllipsis }.Themed("MatText.Muted");
+    private readonly TextBlock _textCaption = new TextBlock { Margin = new Thickness(20, 10, 20, 0), IsVisible = false, TextTrimming = TextTrimming.CharacterEllipsis }.Themed("MatText.Muted");
+    private bool _besideShown;
     private readonly Button _panelButton = PageParts.IconButton("sidebar", "Seitenleiste ein/aus");
     private readonly ComboBox _marking = PageParts.Choice("Änderungen markieren (Alt+M)", ["Änderungen: alle", "Änderungen: einfach", "Änderungen: aus"], 170);
     private readonly InfoBar _message = new();
@@ -115,11 +122,109 @@ public sealed class EditorPage : UserControl, IWorkPage
         SettingsService.Changed += (_, settings) => Ui.Post(() =>
         {
             _editor.Apply(settings);
+            _beside.Apply(settings);
             _marking.SelectedIndex = (int)settings.ChangeMarking;
             Analyze();
         });
         DataEvents.Changed += (_, change) => OnDataChanged(change);
         _editor.Apply(SettingsService.Get());
+        _beside.Apply(SettingsService.Get());
+
+        // The two sides scroll together, paragraph by paragraph (the side under the pointer leads – so the one that follows never answers back).
+        _editor.Scrolled += (_, _) =>
+        {
+            if (_besideShown && !_beside.IsPointerOver)
+            {
+                var (paragraph, fraction) = _editor.TopParagraph;
+                _beside.ScrollToParagraph(PairedParagraph(_places, paragraph, fromNew: true), fraction);
+            }
+        };
+        _beside.Scrolled += (_, _) =>
+        {
+            if (_besideShown && _beside.IsPointerOver)
+            {
+                var (paragraph, fraction) = _beside.TopParagraph;
+                _editor.ScrollToParagraph(PairedParagraph(_places, paragraph, fromNew: false), fraction);
+            }
+        };
+    }
+
+    /// <summary>The version before stands beside the text (<see cref="SetBeside"/>).</summary>
+    public bool IsBesideShown => _besideShown;
+
+    /// <summary>The editor of the version before (beside the text).</summary>
+    public ManuscriptEditor Beside => _beside;
+
+    /// <summary>
+    /// The paragraph of the other side that stands across from <paramref name="paragraph"/>, by where paragraphs START: before a change the paragraph moved
+    /// by what the changes before it put in or took away, after it (also when the change ends right at the paragraph's start) the same, and a paragraph
+    /// that starts inside a change goes to the paragraphs of the other side in order (the last one when that side has fewer).
+    /// </summary>
+    internal static int PairedParagraph(IReadOnlyList<TextPlace> places, int paragraph, bool fromNew)
+    {
+        var start = new TextPosition(paragraph, 0);
+        var shift = 0;
+        foreach (var place in places)
+        {
+            var (from, to, otherFrom, otherTo) = fromNew ? (place.NewFrom, place.NewTo, place.OldFrom, place.OldTo) : (place.OldFrom, place.OldTo, place.NewFrom, place.NewTo);
+            if (Before(start, from))
+            {
+                break;
+            }
+
+            if (Before(start, to))
+            {
+                return otherFrom.Paragraph + Math.Min(paragraph - from.Paragraph, otherTo.Paragraph - otherFrom.Paragraph);
+            }
+
+            shift = otherTo.Paragraph - to.Paragraph;
+        }
+
+        return Math.Max(0, paragraph + shift);
+
+        static bool Before(TextPosition a, TextPosition b) => a.Paragraph < b.Paragraph || a.Paragraph == b.Paragraph && a.Offset < b.Offset;
+    }
+
+    /// <summary>Shows or hides the version before beside the text (remembered).</summary>
+    public void SetBeside(bool shown)
+    {
+        _besideShown = shown;
+        _besideColumn.Width = shown ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        _besideHost.IsVisible = shown;
+        _besideCaption.IsVisible = shown;
+        _textCaption.IsVisible = shown;
+        if (_compareButton.Content is IconLabel label)
+        {
+            label.Icon = shown ? "x" : "copy";
+            label.Text = shown ? "Vergleich schließen" : "Vergleichen";
+            AutomationProperties.SetName(_compareButton, label.Text);
+        }
+
+        ToolTip.SetTip(_compareButton, shown ? "Die Version davor wieder ausblenden (Alt+V)" : "Die Version davor neben dem Text zeigen (Alt+V)");
+        SettingsService.Remember(settings => settings with { ShowsVersionBeside = shown });
+        if (shown)
+        {
+            LoadBeside();
+        }
+    }
+
+    /// <summary>The version before into the editor beside the text, with what was taken away from it, scrolled to where the text stands.</summary>
+    private void LoadBeside()
+    {
+        if (!_besideShown)
+        {
+            return;
+        }
+
+        _beside.Load(_reference, isReadOnly: true);
+        _beside.SetOldSide(_places);
+        _besideCaption.Text = $"Vorher · Version {_referenceNumber}";
+        _textCaption.Text = $"Jetzt · {_versionText.Text}";
+        Dispatcher.UIThread.Post(() =>
+        {
+            var (paragraph, fraction) = _editor.TopParagraph;
+            _beside.ScrollToParagraph(PairedParagraph(_places, paragraph, fromNew: true), fraction);
+        }, DispatcherPriority.Background);
     }
 
     public ManuscriptEditor Editor => _editor;
@@ -406,6 +511,7 @@ public sealed class EditorPage : UserControl, IWorkPage
     {
         _referenceNumber = number;
         _reference = paragraphs;
+        LoadBeside();
     }
 
     private Grid BuildEditorView()
@@ -415,13 +521,7 @@ public sealed class EditorPage : UserControl, IWorkPage
         _searchButton.Click += (_, _) => _editor.OpenSearch(replace: false);
         _replaceButton.Click += (_, _) => _editor.OpenSearch(replace: true);
         _remarkButton.Click += (_, _) => StartRemark();
-        _compareButton.Click += (_, _) =>
-        {
-            if (_documentId is { } id && SaveNow())
-            {
-                CompareRequested?.Invoke(this, (id, _referenceNumber, _baseNumber));
-            }
-        };
+        _compareButton.Click += (_, _) => SetBeside(!_besideShown);
         _panelButton.Click += (_, _) => TogglePanel();
         _marking.SelectionChanged += (_, _) =>
         {
@@ -434,6 +534,7 @@ public sealed class EditorPage : UserControl, IWorkPage
         var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 0, 12, 0), ClipToBounds = true };
         _title.MaxWidth = 360;
         _versionText.Margin = new Thickness(12, 0, 0, 0);
+        _versionText.TextWrapping = TextWrapping.NoWrap;
         _versionText.TextTrimming = TextTrimming.CharacterEllipsis;
         heading.Children.Add(_title);
         Grid.SetColumn(_versionText, 1);
@@ -443,7 +544,7 @@ public sealed class EditorPage : UserControl, IWorkPage
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { _saveButton, _closePassButton, _marking, _searchButton, _replaceButton, _remarkButton, _compareButton, _panelButton },
+            Children = { _saveButton, _closePassButton, _compareButton, _marking, _searchButton, _replaceButton, _remarkButton, _panelButton },
         };
         Grid.SetColumn(tools, 1);
         bar.Children.Add(tools);
@@ -454,15 +555,38 @@ public sealed class EditorPage : UserControl, IWorkPage
         _panel.Use(Border.BackgroundProperty, "Mat.Surface2");
         var settings = SettingsService.Get();
         _panelColumn.Width = new GridLength(settings.SidePanelWidth);
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions { new(GridLength.Star), new(GridLength.Auto), _panelColumn } };
+
+        // [the version before | the text | splitter | panel]; above the two texts what they are, while both show
+        var body = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions { _besideColumn, new(GridLength.Star), new(GridLength.Auto), _panelColumn },
+            RowDefinitions = new RowDefinitions("Auto,*"),
+        };
+        body.Use(BackgroundProperty, "Mat.Surface2");
+        body.Children.Add(_besideCaption);
+        Grid.SetColumn(_textCaption, 1);
+        body.Children.Add(_textCaption);
+        _besideHost.Child = _beside;
+        _besideHost.Use(Border.BorderBrushProperty, "Mat.Border");
+        AutomationProperties.SetName(_beside.Editor, "Text der Version davor");
+        Grid.SetRow(_besideHost, 1);
+        body.Children.Add(_besideHost);
+        Grid.SetRow(_editor, 1);
+        Grid.SetColumn(_editor, 1);
         body.Children.Add(_editor);
-        Grid.SetColumn(_splitter, 1);
-        _splitter.Use(BackgroundProperty, "Mat.Surface");
+        Grid.SetColumn(_splitter, 2);
+        Grid.SetRowSpan(_splitter, 2);
+        _splitter.Use(BackgroundProperty, "Mat.Surface2");
         _splitter.DragCompleted += (_, _) => SettingsService.Remember(current => current with { SidePanelWidth = _panelColumn.ActualWidth });
         body.Children.Add(_splitter);
-        Grid.SetColumn(_panel, 2);
+        Grid.SetColumn(_panel, 3);
+        Grid.SetRowSpan(_panel, 2);
         body.Children.Add(_panel);
         SetPanelVisible(settings.IsSidePanelShown);
+        if (settings.ShowsVersionBeside)
+        {
+            SetBeside(true);
+        }
 
         var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(20, 6) };
         status.Children.Add(_positionText);
@@ -515,7 +639,15 @@ public sealed class EditorPage : UserControl, IWorkPage
         previous.Click += (_, _) => GoToChange(next: false);
         var next = PageParts.IconButton("chevron-down", "Nächste Änderung (Alt+N)");
         next.Click += (_, _) => GoToChange(next: true);
-        var changesTab = PanelList(_changesHeader, _changes, new ActionBar { Children = { _takeBackButton, previous, next } });
+        var comparePage = PageParts.IconButton("external", "Im Vergleich öffnen: Zahlen, Ansichten, Export");
+        comparePage.Click += (_, _) =>
+        {
+            if (_documentId is { } id && SaveNow())
+            {
+                CompareRequested?.Invoke(this, (id, _referenceNumber, _baseNumber));
+            }
+        };
+        var changesTab = PanelList(_changesHeader, _changes, new ActionBar { Children = { _takeBackButton, previous, next, comparePage } });
 
         // Prüfung
         _findings.Theme = Ui.Theme("MatList");
@@ -589,6 +721,15 @@ public sealed class EditorPage : UserControl, IWorkPage
             new TabItem { Header = "Stilblatt", Content = styleTab },
         };
         _panelTabs.Margin = new Thickness(0, 6, 0, 0);
+        // the four tabs in one line from a panel of 360 on: in line with the lists below them, a little closer together than on a page
+        _panelTabs.Styles.Add(new Style(x => x.OfType<TabControl>().Template().Name("PART_ItemsPresenter"))
+        {
+            Setters = { new Setter(MarginProperty, new Thickness(14, 0, 0, 0)) },
+        });
+        _panelTabs.Styles.Add(new Style(x => x.OfType<TabItem>().Template().Name("Frame"))
+        {
+            Setters = { new Setter(MarginProperty, new Thickness(0, 0, 10, 0)) },
+        });
         _panelTabs.SelectionChanged += (_, e) =>
         {
             // SelectionChanged bubbles: the lists and choices inside the tabs raise it too (and an analysis changes them)
@@ -759,6 +900,11 @@ public sealed class EditorPage : UserControl, IWorkPage
         var settings = SettingsService.Get();
         var marking = (ChangeMarking)Math.Max(0, _marking.SelectedIndex);
         _editor.SetChanges(_places, _changedParagraphs, marking);
+        if (_besideShown)
+        {
+            _beside.SetOldSide(_places);
+            _textCaption.Text = $"Jetzt · {_versionText.Text}";
+        }
         _editor.SetFindings(settings.MarkCheckWhileWriting || _panelTabs.SelectedIndex == 1 ? _allFindings.Where(finding => !IsSkipped(finding)).ToList() : []);
 
         var selected = _changes.SelectedIndex;
@@ -854,7 +1000,7 @@ public sealed class EditorPage : UserControl, IWorkPage
         SettingsService.Remember(settings => settings with { IsSidePanelShown = shown });
     }
 
-    private void SetPanelVisible(bool shown)
+    internal void SetPanelVisible(bool shown)
     {
         _panel.IsVisible = _splitter.IsVisible = shown;
         _panelColumn.Width = shown ? new GridLength(Math.Max(240, SettingsService.Get().SidePanelWidth)) : new GridLength(0);
@@ -962,6 +1108,10 @@ public sealed class EditorPage : UserControl, IWorkPage
             case Key.M when alt && !command:
                 e.Handled = true;
                 _marking.SelectedIndex = (_marking.SelectedIndex + 1) % 3;
+                break;
+            case Key.V when alt && !command:
+                e.Handled = true;
+                SetBeside(!_besideShown);
                 break;
             case Key.T when alt && !command:
                 e.Handled = true;

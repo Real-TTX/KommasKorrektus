@@ -146,7 +146,19 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
 - **Gotcha**: `SelectionChanged` is a routed event and **bubbles**: a handler on a `TabControl` hears every list and choice inside its tabs
   (an analysis that changes them looped once) – check `e.Source`.
 - **Gotcha**: AvaloniaEdit shows one line per paragraph; U+2028 (a line break inside a paragraph, Shift+Enter) is drawn as ↵ by
-  `LineBreakGenerator`. The editor is as wide as the room; the column of the text is placed by the padding (`PlaceColumn`).
+  `LineBreakGenerator`. The editor is as wide as the room (its scroll bar at the edge) and transparent: behind it lies the sheet
+  (`ManuscriptEditor._sheet`, on the desk `Mat.Surface2`), and the column of the text stands on the sheet by the padding (`PlaceColumn`).
+  **What is shown but not in the text** (the words a change took away, struck through: `GhostGenerator`; the room between paragraphs:
+  `ParagraphSpacer`) are elements of the line with **no document length** – AvaloniaEdit asks generators at every offset up to the
+  end of a paragraph and goes on after them. They must be **text runs** (`GhostElement`, `TextCharacters`): an inline CONTROL
+  (`InlineObjectElement`) switches AvaloniaEdit's line spacing (`LineHeightFactor`) off for the whole paragraph, and a
+  `FormattedTextElement` brings its own line height – both made lines of different heights. The room between paragraphs is a
+  zero-width space in a larger size at the start of each paragraph; the margin bars start below it. **Vergleichen** (`EditorPage.SetBeside`,
+  Alt+V) is a second, read-only `ManuscriptEditor` with the version before (`SetOldSide`); the two scroll together by
+  `EditorPage.PairedParagraph` (by where paragraphs start), the side under the pointer leads.
+- **Gotcha**: a maximized `MatWindow` with its own title bar reaches 8 px past the screen on Windows; `MainWindow` keeps its content off
+  that frame (`Padding = OffScreenMargin`), else the status bar of the editor is cut off (ThixGate had the same). Rows of buttons are
+  `ActionBar`s: when they do not fit, every button after the first shows only its icon (ThixGate's rule) before they wrap.
 - **Releases** of the desktop app: the rolling OTA feeds have the names of every Thix app, `release-channel` and `nightly-channel`
   (`UpdateService.ReleaseTag`), because the **ThixLauncher** reads them too (KommasKorrektus is in its `AppCatalog`, hidden by the rule
   "Nur freigegeben" of the store on thixapps.de: only granted accounts see it); only the versioned releases are prefixed, `desktop-v<version>`

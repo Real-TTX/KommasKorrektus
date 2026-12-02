@@ -89,11 +89,14 @@ public sealed record AppSettings
 
     public double WindowHeight { get; init; } = 860;
 
-    /// <summary>The width of the panel at the right of the editor.</summary>
-    public double SidePanelWidth { get; init; } = 340;
+    /// <summary>The width of the panel at the right of the editor (its four tabs fit in one line from 360 on).</summary>
+    public double SidePanelWidth { get; init; } = 380;
 
     /// <summary>The panel at the right of the editor is shown.</summary>
     public bool IsSidePanelShown { get; init; } = true;
+
+    /// <summary>The editor shows the version before beside the text ("Vergleichen").</summary>
+    public bool ShowsVersionBeside { get; init; }
 
     /// <summary>The menu at the left of the main window is folded to its icons.</summary>
     public bool IsSidebarCollapsed { get; init; }

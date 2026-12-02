@@ -20,22 +20,32 @@ using MatDesktop;
 namespace KommasKorrektus.Desktop.Controls;
 
 /// <summary>
-/// The text of a document (AvaloniaEdit), one line per paragraph, laid out like a page: a column of the chosen width in the middle, the chosen face, size and line
-/// spacing. What it shows in the text, as the web app's editor does:
-///   - the changes against the version before (<see cref="SetChanges"/>): new words green, a red pin where words were taken away (its tool tip says what stood
-///     there), a bar at the margin of a changed paragraph (only the bar in the simple marking);
+/// The text of a document (AvaloniaEdit), one line per paragraph, laid out like a document: a sheet on the desk with the column of the chosen width
+/// inside its margins, the chosen face, size and line spacing. What it shows in the text, as Word does with tracked changes:
+///   - the changes against the version before (<see cref="SetChanges"/>): new words green; words taken away struck through in red where they stood –
+///     drawn into the line, never part of the text (<see cref="GhostGenerator"/>) –; a bar at the margin of a changed paragraph (only the bar in the
+///     simple marking);
+///   - the other side of a comparison (<see cref="SetOldSide"/>, the version before beside the text): what was taken away struck through in red;
 ///   - what the check found (<see cref="SetFindings"/>): underlined in the warning colour;
-///   - the words open remarks are about (<see cref="SetRemarks"/>): in the accent, with a dot at the right margin.
+///   - the words open remarks are about (<see cref="SetRemarks"/>): in the accent, with a dot at the margin.
 /// A line break inside a paragraph (U+2028, Shift+Enter) is shown as ↵. One code base for every editor of the app (several can live side by side).
 /// </summary>
 public sealed class ManuscriptEditor : UserControl
 {
+    /// <summary>The desk above and beside the sheet, the margins of the sheet around the column and the lane of the bars (inside the left margin).</summary>
+    private const double Desk = 20;
+    private const double SheetMargin = 56;
+    private const double SheetMarginTop = 40;
+    private const double Lane = 18;
+
     private readonly TextEditor _editor = new();
-    private readonly Border _page = new();
+    private readonly Border _sheet = new() { BorderThickness = new Thickness(1), IsHitTestVisible = false };
     private readonly RangeColorizer _added;
+    private readonly RangeColorizer _removed;
     private readonly RangeColorizer _findings;
     private readonly RangeColorizer _remarks;
-    private readonly MarginRenderer _pins;
+    private readonly GhostGenerator _ghosts;
+    private readonly ParagraphSpacer _spacer;
     private readonly ChangeMargin _margin;
     private SearchPanel? _search;
     private bool _isLoading;
@@ -52,14 +62,24 @@ public sealed class ManuscriptEditor : UserControl
         _editor.Options.EnableRectangularSelection = false;
         _editor.Options.ConvertTabsToSpaces = false;
         _editor.Padding = new Thickness(28);
-        _editor.Use(TextEditor.BackgroundProperty, "Mat.Surface");
+        _editor.Background = null;   // the desk and the sheet behind it show through
         _editor.Use(TextEditor.ForegroundProperty, "Mat.Text");
         AutomationProperties.SetName(_editor, "Text des Dokuments");
+        this.Use(BackgroundProperty, "Mat.Surface2");
+        _sheet.Use(Border.BackgroundProperty, "Mat.Surface");
+        _sheet.Use(Border.BorderBrushProperty, "Mat.Border");
+        _sheet.CornerRadius = new CornerRadius(3);
 
         _added = new RangeColorizer(this, (element, owner) =>
         {
             element.TextRunProperties.SetBackgroundBrush(owner.ThemeBrush("Mat.SuccessBg"));
             element.TextRunProperties.SetForegroundBrush(owner.ThemeBrush("Mat.SuccessText"));
+        });
+        _removed = new RangeColorizer(this, (element, owner) =>
+        {
+            element.TextRunProperties.SetBackgroundBrush(owner.ThemeBrush("Mat.DangerBg"));
+            element.TextRunProperties.SetForegroundBrush(owner.ThemeBrush("Mat.DangerText"));
+            element.TextRunProperties.SetTextDecorations(TextDecorations.Strikethrough);
         });
         _findings = new RangeColorizer(this, (element, owner) =>
         {
@@ -70,16 +90,18 @@ public sealed class ManuscriptEditor : UserControl
             ]);
         });
         _remarks = new RangeColorizer(this, (element, owner) => element.TextRunProperties.SetBackgroundBrush(owner.ThemeBrush("Mat.AccentSoft")));
-        _pins = new MarginRenderer(this);
+        _ghosts = new GhostGenerator(this);
         _margin = new ChangeMargin(this);
         _editor.TextArea.LeftMargins.Insert(0, _margin);
         var textView = _editor.TextArea.TextView;
         textView.LineTransformers.Add(_remarks);
         textView.LineTransformers.Add(_added);
+        textView.LineTransformers.Add(_removed);
         textView.LineTransformers.Add(_findings);
-        textView.BackgroundRenderers.Add(_pins);
+        textView.ElementGenerators.Add(_spacer = new ParagraphSpacer(this));
+        textView.ElementGenerators.Add(_ghosts);
         textView.ElementGenerators.Add(new LineBreakGenerator(this));
-        textView.PointerMoved += (_, e) => ShowPinTip(e.GetPosition(textView));
+        textView.ScrollOffsetChanged += (_, _) => Scrolled?.Invoke(this, EventArgs.Empty);
 
         _editor.TextChanged += (_, _) =>
         {
@@ -99,22 +121,38 @@ public sealed class ManuscriptEditor : UserControl
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
-        // The editor fills the room (its scroll bar at the right edge); the column of the text stands in the middle by the padding.
-        _page.Child = _editor;
-        Content = _page;
+        // The editor fills the room (its scroll bar at the right edge, over the desk); behind it lies the sheet, and the column of the text stands
+        // on the sheet by the padding. The text scrolls inside the sheet's margins, as a page in Word's web layout.
+        Content = new Grid { Children = { _sheet, _editor } };
         SizeChanged += (_, _) => PlaceColumn();
         ActualThemeVariantChanged += (_, _) => Redraw();
     }
 
     private int _textWidth = 780;
 
-    /// <summary>The column of the chosen width in the middle of the room (the whole width less a margin when the column is "Ganze Breite").</summary>
+    /// <summary>
+    /// The sheet in the middle of the desk, as wide as the column of the chosen width and its margins (the whole room less the desk when the column is
+    /// "Ganze Breite" or the room is narrower), the column on it; in a narrow room the margins shrink before the column does.
+    /// </summary>
     private void PlaceColumn()
     {
         var room = Bounds.Width;
-        var side = _textWidth == 0 || room <= 0 ? 28 : Math.Max(28, (room - _textWidth) / 2);
-        _editor.Padding = new Thickness(side, 28, side, 28);
+        if (room <= 0)
+        {
+            return;
+        }
+
+        var widest = Math.Max(120, room - 2 * Desk);
+        var margin = Math.Clamp((room - _textWidth) / 2 - Desk, 24, SheetMargin);
+        var sheetWidth = _textWidth == 0 ? widest : Math.Min(widest, _textWidth + 2 * margin);
+        var left = (room - sheetWidth) / 2;
+        _sheet.Margin = new Thickness(left, Desk, left, 0);
+        var textLeft = left + margin;
+        _editor.Padding = new Thickness(textLeft - Lane, Desk + SheetMarginTop, left + margin, 0);
     }
+
+    /// <summary>The text scrolled (its <see cref="TopParagraph"/> changed).</summary>
+    public event EventHandler? Scrolled;
 
     /// <summary>The person changed the text (typing, pasting, undo, taking a change back) – not <see cref="Load"/>.</summary>
     public event EventHandler? TextEdited;
@@ -150,9 +188,10 @@ public sealed class ManuscriptEditor : UserControl
             _editor.IsReadOnly = isReadOnly;
             _editor.CaretOffset = 0;
             _added.Set([]);
+            _removed.Set([]);
             _findings.Set([]);
             _remarks.Set([]);
-            _pins.Set([]);
+            _ghosts.Set([]);
             _margin.Changed = new HashSet<int>();
             _margin.RemarkParagraphs = new HashSet<int>();
         }
@@ -202,12 +241,13 @@ public sealed class ManuscriptEditor : UserControl
 
     /// <summary>
     /// The changes against the version before: <paramref name="places"/> of the comparison, <paramref name="changedParagraphs"/> the new paragraphs with a change.
-    /// <see cref="ChangeMarking.Simple"/> shows only the bars, <see cref="ChangeMarking.Off"/> nothing.
+    /// <see cref="ChangeMarking.All"/> shows them as Word does with tracked changes (what was taken away struck through where it stood, before what came
+    /// in), <see cref="ChangeMarking.Simple"/> only the bars, <see cref="ChangeMarking.Off"/> nothing.
     /// </summary>
     public void SetChanges(IReadOnlyList<TextPlace> places, IReadOnlyCollection<int> changedParagraphs, ChangeMarking marking)
     {
         var added = new List<(int Start, int End)>();
-        var pins = new List<(int Offset, string Text)>();
+        var ghosts = new List<(int Offset, string Text)>();
         if (marking == ChangeMarking.All)
         {
             foreach (var place in places)
@@ -221,15 +261,80 @@ public sealed class ManuscriptEditor : UserControl
 
                 if (place.OldText.Length > 0)
                 {
-                    pins.Add((start, place.OldText));
+                    ghosts.Add((start, place.OldText));
                 }
             }
         }
 
         _added.Set(added);
-        _pins.Set(pins);
+        _ghosts.Set(ghosts);
         _margin.Changed = marking == ChangeMarking.Off ? new HashSet<int>() : changedParagraphs.ToHashSet();
         Redraw();
+    }
+
+    /// <summary>
+    /// This editor shows the version BEFORE (beside the text): what of it the <paramref name="places"/> took away struck through in red, the bar at the
+    /// paragraphs they touch.
+    /// </summary>
+    public void SetOldSide(IReadOnlyList<TextPlace> places)
+    {
+        var removed = new List<(int Start, int End)>();
+        var changed = new HashSet<int>();
+        foreach (var place in places)
+        {
+            var start = OffsetOf(place.OldFrom);
+            var end = OffsetOf(place.OldTo);
+            if (end > start)
+            {
+                removed.Add((start, end));
+            }
+
+            for (var paragraph = place.OldFrom.Paragraph; paragraph <= Math.Min(place.OldTo.Paragraph, ParagraphCount - 1); paragraph++)
+            {
+                changed.Add(paragraph);
+            }
+        }
+
+        _removed.Set(removed);
+        _margin.Changed = changed;
+        Redraw();
+    }
+
+    /// <summary>What was taken away, as the text shows it (struck through where it stood): offset in the text and the words. Tests read it.</summary>
+    public IReadOnlyList<(int Offset, string Text)> Ghosts => _ghosts.Items;
+
+    /// <summary>The paragraph at the top of the view and how far it is scrolled past (0 = its top, 1 = its end).</summary>
+    public (int Paragraph, double Fraction) TopParagraph
+    {
+        get
+        {
+            var textView = _editor.TextArea.TextView;
+            if (_editor.Document is not { LineCount: > 0 } document)
+            {
+                return (0, 0);
+            }
+
+            var y = textView.ScrollOffset.Y;
+            var line = textView.GetDocumentLineByVisualTop(y) ?? document.GetLineByNumber(1);
+            var top = textView.GetVisualTopByDocumentLine(line.LineNumber);
+            var bottom = line.LineNumber < document.LineCount ? textView.GetVisualTopByDocumentLine(line.LineNumber + 1) : textView.DocumentHeight;
+            return (line.LineNumber - 1, bottom > top ? Math.Clamp((y - top) / (bottom - top), 0, 1) : 0);
+        }
+    }
+
+    /// <summary>Scrolls so <paramref name="paragraph"/> stands at the top of the view, <paramref name="fraction"/> of it scrolled past.</summary>
+    public void ScrollToParagraph(int paragraph, double fraction)
+    {
+        var textView = _editor.TextArea.TextView;
+        if (_editor.Document is not { LineCount: > 0 } document)
+        {
+            return;
+        }
+
+        var number = Math.Clamp(paragraph + 1, 1, document.LineCount);
+        var top = textView.GetVisualTopByDocumentLine(number);
+        var bottom = number < document.LineCount ? textView.GetVisualTopByDocumentLine(number + 1) : textView.DocumentHeight;
+        _editor.ScrollToVerticalOffset(Math.Max(0, top + Math.Clamp(fraction, 0, 1) * (bottom - top)));
     }
 
     /// <summary>The findings of the check (empty: none).</summary>
@@ -383,18 +488,6 @@ public sealed class ManuscriptEditor : UserControl
         _editor.ScrollToVerticalOffset(Math.Max(0, position.Y - textView.Bounds.Height / 2));
     }
 
-    /// <summary>The tool tip of a pin: what stood there.</summary>
-    private void ShowPinTip(Point point)
-    {
-        var pin = _pins.PinAt(point);
-        var tip = pin is null ? null : $"Gestrichen: „{Texts.Short(pin.Replace(TextPlace.ParagraphBreak, '¶'), 200)}“";
-        if (!Equals(ToolTip.GetTip(_editor), tip))
-        {
-            ToolTip.SetTip(_editor, tip);
-            ToolTip.SetIsOpen(_editor, tip is not null);
-        }
-    }
-
     /// <summary>Colours stretches of the text (offsets in the editor) with one look.</summary>
     private sealed class RangeColorizer(ManuscriptEditor owner, Action<VisualLineElement, ManuscriptEditor> look) : DocumentColorizingTransformer
     {
@@ -467,15 +560,17 @@ public sealed class ManuscriptEditor : UserControl
             foreach (var visualLine in textView.VisualLines)
             {
                 var paragraph = visualLine.FirstDocumentLine.LineNumber - 1;
-                var top = visualLine.VisualTop - textView.VerticalOffset;
+                // the room above a paragraph (ParagraphSpacer) belongs to its first line: bar and dot stand by the letters, not in the room
+                var room = paragraph == 0 ? 0 : Math.Max(0, visualLine.TextLines[0].Height - textView.DefaultLineHeight * textView.Options.LineHeightFactor);
+                var top = visualLine.VisualTop - textView.VerticalOffset + room;
                 if (Changed.Contains(paragraph))
                 {
-                    context.FillRectangle(bar, new Rect(2, top, 3, visualLine.Height), 1.5f);
+                    context.FillRectangle(bar, new Rect(2, top, 3, visualLine.Height - room), 1.5f);
                 }
 
                 if (RemarkParagraphs.Contains(paragraph))
                 {
-                    context.DrawEllipse(dot, null, new Point(11, top + visualLine.TextLines[0].Height / 2), 3.5, 3.5);
+                    context.DrawEllipse(dot, null, new Point(11, top + (visualLine.TextLines[0].Height - room) / 2), 3.5, 3.5);
                 }
             }
         }
@@ -483,56 +578,111 @@ public sealed class ManuscriptEditor : UserControl
         private void OnVisualLinesChanged(object? sender, EventArgs e) => InvalidateVisual();
     }
 
-    /// <summary>The red pins where words were taken away (over the text, at the place they stood).</summary>
-    private sealed class MarginRenderer(ManuscriptEditor owner) : IBackgroundRenderer
+    /// <summary>
+    /// What was taken away, struck through in red at the place it stood, before what came in – an element of the line that has no length in the
+    /// text (it is never typed over, saved or searched). AvaloniaEdit asks a generator at every offset up to the END of a paragraph and goes on
+    /// after an element of no length, so a stretch taken away at the end of a paragraph shows too. Several at one place show as one; a long one
+    /// is cut ("…").
+    /// </summary>
+    private sealed class GhostGenerator(ManuscriptEditor owner) : VisualLineElementGenerator
     {
-        private IReadOnlyList<(int Offset, string Text)> _pins = [];
-        private readonly List<(Rect Area, string Text)> _drawnPins = [];
+        private const int MaxLength = 400;
+        private List<(int Offset, string Text)> _items = [];
 
-        public KnownLayer Layer => KnownLayer.Caret;
+        public IReadOnlyList<(int Offset, string Text)> Items => _items;
 
-        public void Set(IReadOnlyList<(int Offset, string Text)> pins) => _pins = pins;
+        public void Set(IReadOnlyList<(int Offset, string Text)> items) =>
+            _items = items.GroupBy(item => item.Offset).Select(group => (group.Key, string.Concat(group.Select(item => item.Text)))).OrderBy(item => item.Key).ToList();
 
-        public string? PinAt(Point point) => _drawnPins.FirstOrDefault(pin => pin.Area.Inflate(4).Contains(point)).Text;
-
-        public void Draw(TextView textView, DrawingContext drawingContext)
+        public override int GetFirstInterestedOffset(int startOffset)
         {
-            _drawnPins.Clear();
-            if (_pins.Count == 0 || textView.Document is null || !textView.VisualLinesValid || textView.VisualLines.Count == 0)
+            var end = CurrentContext.VisualLine.LastDocumentLine.EndOffset;
+            var index = FirstAtOrAfter(startOffset);
+            return index < _items.Count && _items[index].Offset <= end ? _items[index].Offset : -1;
+        }
+
+        public override VisualLineElement? ConstructElement(int offset)
+        {
+            var index = FirstAtOrAfter(offset);
+            if (index >= _items.Count || _items[index].Offset != offset)
             {
-                return;
+                return null;
             }
 
-            var pinBrush = owner.ThemeBrush("Mat.Danger");
-            var first = textView.VisualLines[0].FirstDocumentLine.Offset;
-            var last = textView.VisualLines[^1].LastDocumentLine.EndOffset;
-            foreach (var (offset, text) in _pins)
+            var properties = new VisualLineElementTextRunProperties(CurrentContext.GlobalTextRunProperties);
+            properties.SetForegroundBrush(owner.ThemeBrush("Mat.DangerText"));
+            properties.SetBackgroundBrush(owner.ThemeBrush("Mat.DangerBg"));
+            properties.SetTextDecorations(TextDecorations.Strikethrough);
+            return new GhostElement(Shown(_items[index].Text), properties);
+        }
+
+        /// <summary>Paragraph breaks as ¶, line breaks as ↵, at most <see cref="MaxLength"/> characters.</summary>
+        private static string Shown(string text)
+        {
+            var shown = text.Replace(TextPlace.ParagraphBreak.ToString(), "¶ ", StringComparison.Ordinal).Replace(TextMetrics.LineBreak.ToString(), "↵ ", StringComparison.Ordinal);
+            return shown.Length > MaxLength ? shown[..MaxLength] + " …" : shown;
+        }
+
+        private int FirstAtOrAfter(int offset)
+        {
+            int low = 0, high = _items.Count;
+            while (low < high)
             {
-                if (offset < first || offset > last || offset > textView.Document.TextLength)
+                var middle = (low + high) / 2;
+                if (_items[middle].Offset < offset)
                 {
-                    continue;
+                    low = middle + 1;
                 }
-
-                var location = textView.Document.GetLocation(offset);
-                var position = textView.GetVisualPosition(new TextViewPosition(location), VisualYPosition.TextTop) - textView.ScrollOffset;
-                var bottom = textView.GetVisualPosition(new TextViewPosition(location), VisualYPosition.TextBottom) - textView.ScrollOffset;
-                var x = Math.Max(0, position.X - 1);
-                drawingContext.FillRectangle(pinBrush, new Rect(x, position.Y, 2, Math.Max(4, bottom.Y - position.Y)));
-                var head = new StreamGeometry();
-                using (var context = head.Open())
+                else
                 {
-                    context.BeginFigure(new Point(x - 4, position.Y - 4), true);
-                    context.LineTo(new Point(x + 6, position.Y - 4));
-                    context.LineTo(new Point(x + 1, position.Y + 2));
-                    context.EndFigure(true);
+                    high = middle;
                 }
-
-                drawingContext.DrawGeometry(pinBrush, null, head);
-                _drawnPins.Add((new Rect(x - 4, position.Y - 4, 10, bottom.Y - position.Y + 4), text));
             }
+
+            return low;
         }
     }
 
+    /// <summary>
+    /// Words that are shown but not in the text: plain characters of the line (the same height and wrapping as the text around them), with a length
+    /// on the screen and none in the document – the caret steps over them as one, a click on them lands where they stand.
+    /// </summary>
+    private sealed class GhostElement(string text, TextRunProperties properties) : VisualLineElement(text.Length, 0)
+    {
+        public override TextRun CreateTextRun(int startVisualColumn, ITextRunConstructionContext context) =>
+            new TextCharacters(text.AsMemory(Math.Clamp(startVisualColumn - VisualColumn, 0, text.Length)), properties);
+    }
+
+    /// <summary>
+    /// The room between paragraphs, as on a page: at the start of every paragraph but the first a zero-width space of no length in the text, in a larger
+    /// size – the first line of the paragraph grows, mostly above its letters. (AvaloniaEdit knows no spacing between paragraphs. An inline control
+    /// would do it too, but it switches the line spacing off for the whole paragraph: a text run keeps every line as high as the others.)
+    /// </summary>
+    private sealed class ParagraphSpacer(ManuscriptEditor owner) : VisualLineElementGenerator
+    {
+        public override int GetFirstInterestedOffset(int startOffset)
+        {
+            var line = CurrentContext.VisualLine.FirstDocumentLine;
+            return line.LineNumber > 1 && startOffset <= line.Offset ? line.Offset : -1;
+        }
+
+        public override VisualLineElement ConstructElement(int offset)
+        {
+            // a character of no width in a larger size: text like the rest (an inline control would switch AvaloniaEdit's line spacing off for the
+            // whole paragraph), higher above the line than below it, as letters are
+            var properties = new VisualLineElementTextRunProperties(CurrentContext.GlobalTextRunProperties);
+            properties.SetFontRenderingEmSize(properties.FontRenderingEmSize + owner.ParagraphSpacing * owner.SpacerScale);
+            return new GhostElement(ZeroWidthSpace, properties);
+        }
+
+        private const string ZeroWidthSpace = "​";
+    }
+
+    /// <summary>How much larger the spacer's size is than the room it should make (the line's own spacing takes part of it).</summary>
+    internal double SpacerScale { get; set; } = 1.2;
+
+    /// <summary>The room between two paragraphs (half a line of the chosen size).</summary>
+    private double ParagraphSpacing => Math.Round(_editor.FontSize * 0.6);
 
     /// <summary>A line break inside a paragraph (U+2028) shows as a faint ↵ (the text flows on: the paragraph is one line of the editor).</summary>
     private sealed class LineBreakGenerator(ManuscriptEditor owner) : VisualLineElementGenerator

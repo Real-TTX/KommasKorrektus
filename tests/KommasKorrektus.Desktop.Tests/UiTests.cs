@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using MatDesktop;
+using KommasKorrektus.Desktop.Controls;
 using KommasKorrektus.Desktop.Core.Business;
 using KommasKorrektus.Desktop.Core.Infrastructure;
 using KommasKorrektus.Desktop.Core.Models;
@@ -141,6 +142,102 @@ public sealed class UiTests
         Assert.Equal(2, editor.ReferenceNumber);
         Assert.True(DocumentService.Latest(document.Id).IsClosed);
         Save(window, "editor");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_editor_shows_what_was_taken_away_in_the_text_and_the_version_before_beside_it()
+    {
+        using var data = new TestData();
+        var project = ProjectService.Create(new ProjectInput("Probe", "", ProjectStatus.InProgress, null, "", 1800, ""));
+        var document = DocumentService.Create(project.Id, "Text", "Der alte Hund bellt laut.\nDie Katze schläft.");
+        var window = Open();
+        window.OpenDocument(document.Id);
+        Settle(window, waitLonger: true);
+        var editor = window.EditorPage;
+
+        // "alte" becomes "junge": the new word green in the text, the old one struck through right before it – shown, never part of the text
+        var text = editor.Editor.Editor.Document;
+        text.Replace(4, "alte".Length, "junge");
+        WaitUntil(window, () => editor.Changes.ItemCount == 1);
+        var ghost = Assert.Single(editor.Editor.Ghosts);
+        Assert.Equal(("alte", 4), (ghost.Text, ghost.Offset));
+        Assert.Equal(["Der junge Hund bellt laut.", "Die Katze schläft."], editor.Editor.Paragraphs);
+        var textView = editor.Editor.Editor.TextArea.TextView;
+        var line = textView.GetOrConstructVisualLine(text.GetLineByNumber(1));
+        Assert.Contains(line.Elements, element => element.DocumentLength == 0 && element.VisualLength == "alte".Length);
+
+        // the simple marking keeps only the bar
+        editor.Editor.SetChanges(editor.Places, new HashSet<int> { 0 }, ChangeMarking.Simple);
+        Assert.Empty(editor.Editor.Ghosts);
+        editor.Editor.SetChanges(editor.Places, new HashSet<int> { 0 }, ChangeMarking.All);
+
+        // "Vergleichen": the version before beside the text, read-only, what was taken away marked there; Alt+V puts it away again (remembered)
+        editor.SetBeside(true);
+        Settle(window, waitLonger: true);
+        Assert.True(editor.Beside.IsVisible);
+        Assert.Equal(["Der alte Hund bellt laut.", "Die Katze schläft."], editor.Beside.Paragraphs);
+        Assert.True(editor.Beside.IsReadOnly);
+        Assert.True(SettingsService.Get().ShowsVersionBeside);
+        editor.Editor.FocusText();
+        window.KeyPressQwerty(PhysicalKey.V, RawInputModifiers.Alt);
+        Settle(window);
+        Assert.False(editor.IsBesideShown);
+        Assert.False(SettingsService.Get().ShowsVersionBeside);
+        Save(window, "editor-beside");
+        window.Close();
+    }
+
+    [Fact]
+    public void The_two_sides_of_a_comparison_scroll_paragraph_by_paragraph()
+    {
+        // old: A B C D – new: A X B D (X put in, C taken away)
+        var places = KommasKorrektus.Core.Diff.DocumentDiff.CompareWithPlaces(["Anfang.", "Mitte.", "Weiter.", "Ende."], ["Anfang.", "Neu dazu.", "Mitte.", "Ende."]).Places;
+        Assert.Equal(0, EditorPage.PairedParagraph(places, 0, fromNew: true));
+        Assert.Equal(1, EditorPage.PairedParagraph(places, 2, fromNew: true));   // "Mitte." stands across from "Mitte."
+        Assert.Equal(3, EditorPage.PairedParagraph(places, 3, fromNew: true));   // "Ende." across from "Ende."
+        Assert.Equal(2, EditorPage.PairedParagraph(places, 1, fromNew: false));  // and back
+        Assert.Equal(3, EditorPage.PairedParagraph(places, 3, fromNew: false));
+        Assert.Equal(5, EditorPage.PairedParagraph([], 5, fromNew: true));       // no change: the same paragraph
+    }
+
+    [AvaloniaFact]
+    public void A_row_of_buttons_that_does_not_fit_shows_their_icons_before_it_wraps()
+    {
+        var first = PageParts.Button("save", "Speichern", "MatButton.Primary");
+        var second = PageParts.Button("edit", "Im Editor öffnen");
+        var third = PageParts.Button("x", "Zurück");
+        var bar = new ActionBar { Children = { first, second, third } };
+        var window = new Window { Width = 220, Height = 200, Content = bar };
+        window.Show();
+        Settle(window);
+        Assert.True(bar.IsCompact);
+        Assert.True(((IconLabel)first.Content!).IsTextVisible);                  // the first keeps its text
+        Assert.False(((IconLabel)second.Content!).IsTextVisible);
+        Assert.Equal("Im Editor öffnen", ToolTip.GetTip(second));
+        Assert.Equal("Im Editor öffnen", Avalonia.Automation.AutomationProperties.GetName(second));
+
+        window.Width = 900;
+        Settle(window);
+        Assert.False(bar.IsCompact);
+        Assert.True(((IconLabel)second.Content!).IsTextVisible);
+        Assert.Null(ToolTip.GetTip(second));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Maximized_the_window_keeps_its_content_off_the_hidden_frame()
+    {
+        // Windows hides the frame of a maximized window with its own title bar past the screen: the content keeps that much away (the status bar
+        // of the editor was cut off at the bottom)
+        using var data = new TestData();
+        var window = Open();
+        window.WindowState = WindowState.Maximized;
+        Settle(window);
+        Assert.Equal(window.OffScreenMargin, window.Padding);
+        window.WindowState = WindowState.Normal;
+        Settle(window);
+        Assert.Equal(default, window.Padding);
         window.Close();
     }
 
