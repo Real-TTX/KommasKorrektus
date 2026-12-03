@@ -1,4 +1,4 @@
-// MatDesktop 0.2.0 – a copy from MatDesign, do not edit here
+// MatDesktop 0.3.2 – a copy from MatDesign, do not edit here
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -82,16 +82,17 @@ public sealed class MatTitleBar : Border
     private readonly Button _close;
     private readonly Path _maximiseGlyph;
     private Window? _window;
+    private bool _showName = true;
 
     static MatTitleBar()
     {
-        AppNameProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.Refresh());
-        LogoProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.Refresh());
-        WordMarkProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.Refresh());
+        AppNameProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.RefreshBrand());
+        LogoProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.RefreshBrand());
+        WordMarkProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.RefreshBrand());
         CenterProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar._center.Content = bar.Center);
         BrandWidthProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.Layout());
         ShowCaptionButtonsProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.Layout());
-        CloseKeyProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.Refresh());
+        CloseKeyProperty.Changed.AddClassHandler<MatTitleBar>((bar, _) => bar.RefreshCaptions());
     }
 
     /// <summary>A bar without a name; set <see cref="AppName"/> and <see cref="Logo"/>.</summary>
@@ -182,12 +183,13 @@ public sealed class MatTitleBar : Border
     /// <summary>The caption buttons: minimise, maximise or restore, close (for tests and for an app that adds a tooltip with a shortcut).</summary>
     public IReadOnlyList<Button> CaptionButtons => [_minimise, _maximise, _close];
 
-    /// <summary>Whether the name is shown next to the logo (a folded menu leaves only the logo).</summary>
+    /// <summary>Whether the name is shown next to the logo (a folded menu leaves only the logo). A new name or word mark follows it.</summary>
     public bool IsNameVisible
     {
         get => _name.IsVisible || (WordMark?.IsVisible ?? false);
         set
         {
+            _showName = value;
             _name.IsVisible = value && WordMark is null;
             if (WordMark is not null)
             {
@@ -231,20 +233,47 @@ public sealed class MatTitleBar : Border
 
     private void Refresh()
     {
+        RefreshBrand();
+        RefreshCaptions();
+    }
+
+    /// <summary>
+    /// The logo, the name and the word mark. The word mark is the third child of the brand and stays there while it is the same control: it is taken out only when
+    /// <see cref="WordMark"/> names another one. Up to 0.3.1 it was taken out and put back on every refresh, also on every change of the window state, and on Windows it could
+    /// come back unmeasured after a minimised or maximised window: only the logo showed until the menu was folded and opened (ThixPhoto 2026-12-02, ThixSense 2026-12-03).
+    /// </summary>
+    private void RefreshBrand()
+    {
         _logo.Source = Logo;
         _logo.IsVisible = Logo is not null;
         _name.Text = AppName;
-        if (_brand.Children.Count > 2)
+        _name.IsVisible = _showName && WordMark is null;
+
+        var shown = _brand.Children.Count > 2 ? _brand.Children[2] : null;
+        if (ReferenceEquals(shown, WordMark))
+        {
+            return;
+        }
+
+        if (shown is not null)
         {
             _brand.Children.RemoveAt(2);
         }
 
-        _name.IsVisible = WordMark is null;
         if (WordMark is not null)
         {
+            if (!_showName)
+            {
+                WordMark.IsVisible = false;
+            }
+
             _brand.Children.Add(WordMark);
         }
+    }
 
+    /// <summary>The caption buttons: the glyph of maximise or restore, the names and the tooltips. A change of the window state refreshes only these.</summary>
+    private void RefreshCaptions()
+    {
         var maximised = _window?.WindowState == WindowState.Maximized;
         _maximiseGlyph.Data = StreamGeometry.Parse(maximised ? Glyphs.Restore : Glyphs.Maximise);
         Name(_minimise, MatText.Get("caption.minimise"));
@@ -272,7 +301,7 @@ public sealed class MatTitleBar : Border
     {
         if (e.Property == Window.WindowStateProperty)
         {
-            Refresh();
+            RefreshCaptions();
         }
     }
 
