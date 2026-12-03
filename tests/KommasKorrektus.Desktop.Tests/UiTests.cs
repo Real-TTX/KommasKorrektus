@@ -242,6 +242,53 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public void The_window_starts_where_it_was_and_centred_in_its_default_size_when_that_is_off_the_screens()
+    {
+        using var data = new TestData();
+        var probe = new MainWindow();
+        var screen = probe.ScreenAreas().Single(area => area.IsPrimary);
+        probe.Close();
+
+        // on the screen: where it was, and a move, a resize and maximising are remembered
+        SettingsService.Remember(settings => settings with { WindowX = screen.X + 30, WindowY = screen.Y + 20, WindowWidth = 900, WindowHeight = 600 });
+        var window = new MainWindow();
+        window.ShowFromTray();
+        Settle(window);
+        Assert.Equal(new PixelPoint(screen.X + 30, screen.Y + 20), window.Position);
+        Assert.Equal((900d, 600d), (window.Width, window.Height));
+
+        window.Position = new PixelPoint(screen.X + 50, screen.Y + 40);
+        window.Width = 1000;
+        Settle(window);
+        window.CapturePlacement();
+        window.WindowState = WindowState.Maximized;
+        Settle(window);
+        window.CapturePlacement();
+        var saved = SettingsService.Get();
+        Assert.Equal((screen.X + 50, screen.Y + 40, 1000d, 600d, "Maximized"), (saved.WindowX, saved.WindowY, saved.WindowWidth, saved.WindowHeight, saved.WindowMode));
+        window.Close();
+
+        // on a screen that is gone: maximised again (its content off the hidden frame), its normal bounds the default size centred on the primary screen
+        SettingsService.Remember(settings => settings with { WindowX = screen.Right + 4000, WindowY = screen.Y, WindowWidth = 2400, WindowHeight = 1500 });
+        var again = new MainWindow();
+        var defaults = new AppSettings();
+        var (width, height) = (Math.Min(defaults.WindowWidth, screen.Width / screen.Scaling), Math.Min(defaults.WindowHeight, screen.Height / screen.Scaling));
+        Assert.Equal(WindowState.Maximized, again.WindowState);
+        Assert.Equal(again.OffScreenMargin, again.Padding);
+        Assert.Equal((width, height), (again.Width, again.Height));
+        Assert.True(MatWindowPlacement.IsVisible(again.Position.X, again.Position.Y, again.Width, again.Height, [screen]));
+
+        // normal and off the screens: centred in the default size
+        SettingsService.Remember(settings => settings with { WindowMode = "Normal" });
+        var normal = new MainWindow();
+        Assert.Equal(WindowState.Normal, normal.WindowState);
+        Assert.Equal((width, height), (normal.Width, normal.Height));
+        Assert.Equal(screen.X + ((screen.Width - (int)Math.Round(width * screen.Scaling)) / 2), normal.Position.X);
+        again.Close();
+        normal.Close();
+    }
+
+    [AvaloniaFact]
     public void A_remark_is_written_in_the_editor_and_listed_in_the_document()
     {
         using var data = new TestData();

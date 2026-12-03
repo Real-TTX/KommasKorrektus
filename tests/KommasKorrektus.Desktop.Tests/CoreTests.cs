@@ -265,6 +265,20 @@ public sealed class CoreTests : IDisposable
     }
 
     [Fact]
+    public void The_window_place_and_mode_are_remembered_and_a_strange_mode_is_normal()
+    {
+        Assert.Equal((null, null, "Normal"), (SettingsService.Get().WindowX, SettingsService.Get().WindowY, SettingsService.Get().WindowMode));
+
+        SettingsService.Remember(settings => settings with { WindowX = -1800, WindowY = 120, WindowMode = "Maximized" });
+        Assert.Equal((-1800, 120, "Maximized"), (SettingsService.Get().WindowX, SettingsService.Get().WindowY, SettingsService.Get().WindowMode));
+
+        // remembering is no configuration: a locked one does not stop it
+        AccessPolicy.UsePolicyReaderForTests(name => name == "LockConfiguration");
+        SettingsService.Remember(settings => settings with { WindowMode = "Minimized" });
+        Assert.Equal("Normal", SettingsService.Get().WindowMode);
+    }
+
+    [Fact]
     public void The_sample_project_has_two_passes_remarks_and_a_style_sheet()
     {
         SampleProjects.Create();

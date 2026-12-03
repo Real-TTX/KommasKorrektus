@@ -1,10 +1,11 @@
-// MatDesktop 0.2.0 – a copy from MatDesign, do not edit here
+// MatDesktop 0.4.0 – a copy from MatDesign, do not edit here
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.Threading;
 
 namespace MatDesktop;
 
@@ -14,6 +15,9 @@ namespace MatDesktop;
 /// </summary>
 public class MatWindow : Window
 {
+    private MatWindowPlacement? _placement;
+    private DispatcherTimer? _placementTimer;
+
     /// <summary>A window in the colours of the theme, with <see cref="DefaultIcon"/> as its icon.</summary>
     public MatWindow()
     {
@@ -70,6 +74,125 @@ public class MatWindow : Window
 
         var area = screen.WorkingArea;
         return new Rect(area.X / screen.Scaling, area.Y / screen.Scaling, area.Width / screen.Scaling, area.Height / screen.Scaling);
+    }
+
+    /// <summary>
+    /// The work areas of the screens connected now, for <see cref="MatWindowPlacement.Restore"/>: in the units of <see cref="Window.Position"/>, with the scaling from
+    /// device-independent pixels to them (on macOS the desktop counts in points, so a screen of scaling 2 has 1 there).
+    /// </summary>
+    public IReadOnlyList<MatScreenArea> ScreenAreas()
+    {
+        // DesktopScaling is the scaling of positions, RenderScaling the one of pixels: equal on Windows, 1 and 2 on a Retina Mac
+        var desktop = RenderScaling > 0 && DesktopScaling > 0 ? DesktopScaling / RenderScaling : 1;
+        return Screens.All
+            .Select(screen => new MatScreenArea(
+                screen.WorkingArea.X, screen.WorkingArea.Y, screen.WorkingArea.Width, screen.WorkingArea.Height, screen.Scaling * desktop, screen.IsPrimary))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Places the window where it was the last time (call it in the constructor, before it is shown), by the rule of <see cref="MatWindowPlacement.Restore"/>: a window that
+    /// lies wholly or partly outside the screens connected now gets <paramref name="defaultSize"/> centred on the primary screen, a maximised or full screen window starts
+    /// so again on the screen where it was. From then on <see cref="PlacementChanged"/> tells where the window is, to remember it.
+    /// </summary>
+    public void RestorePlacement(MatWindowPlacement saved, Size defaultSize)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        var start = MatWindowPlacement.Restore(saved, defaultSize.Width, defaultSize.Height, ScreenAreas());
+        Width = start.Width;
+        Height = start.Height;
+        if (start.X is { } x && start.Y is { } y)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(x, y);
+        }
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        WindowState = start.Mode switch
+        {
+            MatWindowMode.Maximized => WindowState.Maximized,
+            MatWindowMode.FullScreen => WindowState.FullScreen,
+            _ => WindowState.Normal,
+        };
+        _placement = start;
+        TrackPlacement();
+    }
+
+    /// <summary>
+    /// Where the window is now: its position and size while it is normal; while it is maximised or in full screen the normal bounds it goes back to and the mode. Null
+    /// until <see cref="RestorePlacement"/> was called.
+    /// </summary>
+    public MatWindowPlacement? Placement => _placement;
+
+    /// <summary>
+    /// The window was moved, resized, maximised, put in full screen or back to normal (after <see cref="RestorePlacement"/>; once it has stood still for
+    /// <see cref="PlacementDelay"/>, never while it is minimised or hidden): remember <see cref="Placement"/> for the next start.
+    /// </summary>
+    public event EventHandler<MatWindowPlacement>? PlacementChanged;
+
+    /// <summary>How long the window stands still before <see cref="PlacementChanged"/> tells where it is.</summary>
+    public static TimeSpan PlacementDelay { get; } = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>Takes the place of the window now and raises <see cref="PlacementChanged"/> when it differs (the timer of <see cref="PlacementDelay"/> does it; tests call it).</summary>
+    public void CapturePlacement()
+    {
+        _placementTimer?.Stop();
+        if (_placement is null || !IsVisible || WindowState == WindowState.Minimized)
+        {
+            return;
+        }
+
+        var next = WindowState switch
+        {
+            WindowState.Maximized => _placement with { Mode = MatWindowMode.Maximized },
+            WindowState.FullScreen => _placement with { Mode = MatWindowMode.FullScreen },
+            _ when ClientSize.Width > 0 && ClientSize.Height > 0 => new MatWindowPlacement(Position.X, Position.Y, ClientSize.Width, ClientSize.Height),
+            _ => _placement with { Mode = MatWindowMode.Normal },
+        };
+        if (next == _placement)
+        {
+            return;
+        }
+
+        _placement = next;
+        PlacementChanged?.Invoke(this, next);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty)
+        {
+            PlacementMoved();
+        }
+    }
+
+    private void TrackPlacement()
+    {
+        if (_placementTimer is not null)
+        {
+            return;
+        }
+
+        _placementTimer = new DispatcherTimer { Interval = PlacementDelay };
+        _placementTimer.Tick += (_, _) => CapturePlacement();
+        Resized += (_, _) => PlacementMoved();
+        PositionChanged += (_, _) => PlacementMoved();
+    }
+
+    private void PlacementMoved()
+    {
+        if (_placementTimer is null)
+        {
+            return;
+        }
+
+        _placementTimer.Stop();
+        _placementTimer.Start();
     }
 
     /// <summary>Shows the window and brings it to the front, also when it was minimised or hidden (a second start, DESK-05; Open in the tray, TRAY-01).</summary>
