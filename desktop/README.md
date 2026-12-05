@@ -130,7 +130,7 @@ src/KommasKorrektus.Desktop.Core   no UI: Models (Project + StyleEntry, Document
                                    AccessPolicy, AutostartService, InstallService, InstallerOptions, UpdateService, MacAppBundle),
                                    Infrastructure (KkStore = SQLite, SettingsStore, TokenStore, CloudClient, WebClient, AppPaths, AppInfo, Log …),
                                    Platform (shell links, window activation, macOS), MatCloud/ (COPY of the contract, never edit)
-src/KommasKorrektus.Desktop        Avalonia: App, MainWindow, Pages (Projects + ProjectForm, Documents + DocumentForm, Editor, Compare,
+src/KommasKorrektus.Desktop        Avalonia: App, MainWindow (starts where it was: MatDesktop's RestorePlacement), Pages (Projects + ProjectForm, Documents + DocumentForm, Editor, Compare,
                                    Export, Settings, About), Controls (ManuscriptEditor, ListFrame + PageParts, StyleSheetPanel, RemarkList,
                                    VersionList, ActionBar, InfoBar …), Tray, Setup, Dialogs, SelfTest, Snapshot, MatDesktop/ (COPY, never edit)
 tests/KommasKorrektus.Desktop.Tests CoreTests, SyncTests (FakeCloud), WebSyncTests (FakeWeb), PlatformTests, UiTests

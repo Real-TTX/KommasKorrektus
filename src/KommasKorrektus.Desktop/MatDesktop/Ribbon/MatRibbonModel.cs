@@ -1,4 +1,4 @@
-// MatDesktop 0.3.2 – a copy from MatDesign, do not edit here
+// MatDesktop 0.4.0 – a copy from MatDesign, do not edit here
 // Plain C#, only System: the definition of a ribbon, which any front end can draw (MatRibbon in Avalonia; a web app the same definition).
 using System.ComponentModel;
 using System.Runtime.CompilerServices;

@@ -7,10 +7,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 using MatDesktop;
 using KommasKorrektus.Desktop.Core.Business;
 using KommasKorrektus.Desktop.Core.Infrastructure;
+using KommasKorrektus.Desktop.Core.Models;
 using KommasKorrektus.Desktop.Core.Platform;
 using KommasKorrektus.Desktop.Pages;
 
@@ -30,7 +30,6 @@ public partial class MainWindow : MatWindow
     private readonly Lazy<ExportPage> _export;
     private readonly Lazy<SettingsPage> _settings = new(() => new SettingsPage());
     private readonly Lazy<AboutPage> _about = new(() => new AboutPage());
-    private readonly DispatcherTimer _sizeTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly MatNavItem _navProjects;
     private readonly MatNavItem _navDocuments;
     private readonly MatNavItem _navEditor;
@@ -49,8 +48,11 @@ public partial class MainWindow : MatWindow
         _compare = new Lazy<ComparePage>(CreateComparePage);
         _export = new Lazy<ExportPage>(() => new ExportPage());
         var settings = SettingsService.Get();
-        Width = settings.WindowWidth;
-        Height = settings.WindowHeight;
+        // where it was; outside the screens connected now centred in its default size, maximised again on its screen (MatDesktop)
+        var defaults = new AppSettings();
+        RestorePlacement(
+            new MatWindowPlacement(settings.WindowX, settings.WindowY, settings.WindowWidth, settings.WindowHeight, MatWindowPlacement.ParseMode(settings.WindowMode)),
+            new Size(defaults.WindowWidth, defaults.WindowHeight));
 
         TitleBar.Logo = Ui.Logo;
         TitleBar.CloseRequested += (_, e) =>
@@ -84,19 +86,14 @@ public partial class MainWindow : MatWindow
         AddToMenuFoot();
         _projects.ProjectOpened += (_, id) => OpenProject(id);
 
-        _sizeTimer.Tick += (_, _) =>
+        PlacementChanged += (_, placement) => SettingsService.Remember(current => current with
         {
-            _sizeTimer.Stop();
-            if (WindowState == WindowState.Normal)
-            {
-                SettingsService.Remember(current => current with { WindowWidth = Width, WindowHeight = Height });
-            }
-        };
-        Resized += (_, _) =>
-        {
-            _sizeTimer.Stop();
-            _sizeTimer.Start();
-        };
+            WindowX = placement.X,
+            WindowY = placement.Y,
+            WindowWidth = placement.Width,
+            WindowHeight = placement.Height,
+            WindowMode = placement.Mode.ToString(),
+        });
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, (_, _) => LastActivity = DateTime.UtcNow, RoutingStrategies.Tunnel, handledEventsToo: true);

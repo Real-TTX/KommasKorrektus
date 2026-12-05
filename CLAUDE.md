@@ -100,7 +100,7 @@ before driving the app.
 
 ## Desktop app
 
-The editing desk for Windows and macOS: **.NET 10, Avalonia 11.3 with MatDesktop** (the desktop toolkit of MatDesign, a COPY in
+The editing desk for Windows and macOS: **.NET 10, Avalonia 11.3 with MatDesktop 0.4** (the desktop toolkit of MatDesign, a COPY in
 `src/KommasKorrektus.Desktop/MatDesktop`, never edit), **AvaloniaEdit** (the editor), **SQLite** (`kommaskorrektus.db`), the text engine of
 `KommasKorrektus.Core` (diff, DOCX / PDF import, Word export with tracked changes and comments, PDF, the check). The scaffolding (setup,
 OTA updates, autostart, tray, self test, snapshots, CI) comes from the Thix apps (ThixScribe). UI language German.
@@ -161,6 +161,12 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   the editor's analysis after typing is a `Task.Delay` that comes back through the queue (`EditorPage.AnalyzeAfterTypingAsync`), not a
   timer. With a timer the tests got the marks only through an unrelated event a second later on Windows – and on macOS not at all.
   `WaitUntil` fails where it waits, with the editor's state and log (`EditorState`).
+- **The main window starts where it was** (`MainWindow`: `MatWindow.RestorePlacement` of MatDesktop 0.4): wholly on the screens connected
+  now at its place; wholly or partly off them (a screen unplugged) in its default size centred on the primary screen; maximised or full
+  screen again on the screen where it was (else the primary one) with normal bounds that fit. `AppSettings` `WindowX` / `WindowY` /
+  `WindowWidth` / `WindowHeight` (the normal size, also while maximised) / `WindowMode` (Normal | Maximized | FullScreen, anything else is
+  Normal) are written only by `SettingsService.Remember` from `PlacementChanged`; tests call `CapturePlacement()` (its 600 ms timer is a
+  `DispatcherTimer`, see above).
 - **Gotcha**: a maximized `MatWindow` with its own title bar reaches 8 px past the screen on Windows; `MainWindow` keeps its content off
   that frame (`Padding = OffScreenMargin`), else the status bar of the editor is cut off (ThixGate had the same). Rows of buttons are
   `ActionBar`s: when they do not fit, every button after the first shows only its icon (ThixGate's rule) before they wrap.

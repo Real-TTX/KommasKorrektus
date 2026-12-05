@@ -84,10 +84,21 @@ public sealed record AppSettings
 
     // ---- Remembered -----------------------------------------------------------------------------------------------
 
-    /// <summary>Size of the main window (device-independent pixels).</summary>
+    /// <summary>The normal size of the main window (device-independent pixels; also while it is maximised: the size it goes back to).</summary>
     public double WindowWidth { get; init; } = 1360;
 
     public double WindowHeight { get; init; } = 860;
+
+    /// <summary>
+    /// Where the main window was: its top left corner in the units of the desktop (MatDesktop's MatWindowPlacement), null when it was never
+    /// placed (it starts centred). At the start MatDesktop checks it against the screens connected now.
+    /// </summary>
+    public int? WindowX { get; init; }
+
+    public int? WindowY { get; init; }
+
+    /// <summary>How the main window was shown: Normal, Maximized or FullScreen (MatWindowMode; it starts so again).</summary>
+    public string WindowMode { get; init; } = "Normal";
 
     /// <summary>The width of the panel at the right of the editor (its four tabs fit in one line from 360 on).</summary>
     public double SidePanelWidth { get; init; } = 380;
