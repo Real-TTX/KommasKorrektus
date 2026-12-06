@@ -33,6 +33,62 @@ public sealed class UiTests
     private static readonly string? ShotFolder = Environment.GetEnvironmentVariable("KOMMASKORREKTUS_SCREENSHOTS");
 
     [AvaloniaFact]
+    public void Anwendung_ins_Tray_minimieren_turned_off_takes_the_tray_icon_away_and_closing_ends_KommasKorrektus()
+    {
+        using var data = new TestData();
+        var icon = new Avalonia.Controls.TrayIcon();
+        Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, [icon]);
+        var window = Open();
+        var exits = 0;
+        window.ExitRequested += (_, _) => exits++;
+        try
+        {
+            // off by default (an editing studio, closed when the work is done): no icon, the X ends KommasKorrektus instead of hiding
+            Assert.False(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.False(icon.IsVisible);
+            window.Close();
+            Settle(window);
+            Assert.Equal(1, exits);
+            Assert.True(window.IsVisible);
+
+            // turned on in Einstellungen › Allgemein: the icon is there, the X only hides
+            window.ShowSettings();
+            Settle(window);
+            var page = window.SettingsPage;
+            Assert.False(page.TraySwitch.IsChecked);
+            Assert.Contains("Schließen beendet KommasKorrektus", page.TrayRow.Description);
+            page.TraySwitch.IsChecked = true;
+            Settle(window);
+            Assert.True(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.True(icon.IsVisible);
+            window.CloseToTrayOrExit();
+            Settle(window);
+            Assert.False(window.IsVisible);
+            Assert.Equal(1, exits);
+
+            // off again: the icon goes, the X ends KommasKorrektus
+            window.ShowFromTray();
+            Settle(window);
+            page.TraySwitch.IsChecked = false;
+            Settle(window);
+            Assert.False(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.False(icon.IsVisible);
+            window.Close();
+            Settle(window);
+            Assert.Equal(2, exits);
+            Assert.True(window.IsVisible);
+        }
+        finally
+        {
+            Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, []);
+            icon.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public void Opening_a_project_and_a_document_shows_them_in_the_title_bar_and_every_section_follows()
     {
         using var data = new TestData();

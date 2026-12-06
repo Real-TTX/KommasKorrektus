@@ -17,8 +17,9 @@ namespace KommasKorrektus.Desktop;
 ///  - Windows: the published KommasKorrektus.exe is also its setup (RunSetupIfRequested).
 ///  - The look is MatDesktop's theme with KommasKorrektus's accent (DESK-02).
 ///  - One instance per user and data folder (MatSingleInstance, DESK-05): a second start opens the window of the first one.
-///  - "--autostart" (sign-in) and "--tray" (after an update) start hidden in the tray / menu bar; the sync with the cloud runs there. After an update
-///    asked for in the window (or with the window open) the window shows again (UpdateService.TakeShowWindowAfterUpdate).
+///  - "--autostart" (sign-in) and "--tray" (after an update) start hidden in the tray / menu bar when "Anwendung ins Tray minimieren" is on
+///    (TrayBehavior); the sync with the cloud runs there. Off, every start shows the window, and closing it ends KommasKorrektus. After an
+///    update asked for in the window (or with the window open) the window shows again (UpdateService.TakeShowWindowAfterUpdate).
 /// </summary>
 public partial class App : Application
 {
@@ -113,14 +114,20 @@ public partial class App : Application
         SettingsService.Changed += (_, settings) => Ui.Post(() => ApplyTheme(settings.Theme));
 
         _mainWindow = new MainWindow();
+        _mainWindow.ExitRequested += (_, _) => Dispatcher.UIThread.Post(() => ExitApplication());
         _trayIcon = new TrayIcon(this);
+        // "Anwendung ins Tray minimieren": the icon only while it is on (Einstellungen › Allgemein changes it at once)
+        TrayBehavior.ApplyTrayIcon();
+        SettingsService.Changed += (_, _) => Ui.Post(TrayBehavior.ApplyTrayIcon);
 
         SyncService.Start();
         WebSyncService.Start();
         _ = ConnectFromLauncherAsync();
 
         // After an update asked for in the window (or with the window open) the window comes back, even though the restart says "--tray".
-        var startHidden = (args.Contains(TrayArgument) || args.Contains(AutostartService.StartupArgument)) && !UpdateService.TakeShowWindowAfterUpdate();
+        // Without the tray a start in the background would leave nothing to see: then the window shows.
+        var startHidden = (args.Contains(TrayArgument) || args.Contains(AutostartService.StartupArgument)) && !UpdateService.TakeShowWindowAfterUpdate()
+                          && TrayBehavior.MinimizeToTray;
         if (!startHidden)
         {
             _mainWindow.ShowFromTray();
@@ -273,7 +280,8 @@ public partial class App : Application
     /// The command line of SETUP-05 with the install options of SETUP-08 (InstallerOptions; a wrong value: exit code 2).
     /// Windows: the published KommasKorrektus.exe is its own setup (InstallService):
     ///  - "--uninstall" (from "Installierte Apps"): the uninstall assistant, or silently with "--quiet".
-    ///  - "--quiet [options]" (ThixLauncher, ThixInstall, an administrator): installs without a window; "--start" starts it in the tray.
+    ///  - "--quiet [options]" (ThixLauncher, ThixInstall, an administrator): installs without a window; "--start" starts it in the tray
+    ///    (with "Anwendung ins Tray minimieren" off: with its window).
     ///  - "--update [options]" (downloaded by the update check): installs itself silently and starts the installed KommasKorrektus in the tray.
     ///  - started anywhere else than the program folder (e.g. from Downloads): the setup assistant.
     /// Both systems: "--configure [options]" applies the options to the installed KommasKorrektus and ends (macOS: ThixLauncher calls

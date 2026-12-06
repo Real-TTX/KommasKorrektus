@@ -1,6 +1,7 @@
 {
   "desktopShortcut": { "default": true },
-  "autostart": { "default": true },
+  "autostart": { "default": false },
   "automaticUpdates": { "default": true },
+  "minimizeToTray": { "default": false },
   "fileTypes": []
 }

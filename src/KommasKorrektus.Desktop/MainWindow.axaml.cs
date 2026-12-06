@@ -18,8 +18,9 @@ namespace KommasKorrektus.Desktop;
 
 /// <summary>
 /// The main window: the projects, the documents of the open project, the editor, the comparison and the export of the open document, the settings and About
-/// in one window (DESK-03/04). Closing it only hides it (after saving): KommasKorrektus keeps running in the tray / menu bar. Keys: Ctrl/Cmd+1 … 5 the
-/// sections, +, the settings, +B folds the menu, Ctrl/Cmd+O imports a document.
+/// in one window (DESK-03/04). Closing it saves and ends KommasKorrektus – or, with "Anwendung ins Tray minimieren" on, only hides it: KommasKorrektus
+/// keeps running in the tray / menu bar (TrayBehavior). Keys: Ctrl/Cmd+1 … 5 the sections, +, the settings, +B folds the menu, Ctrl/Cmd+O imports
+/// a document.
 /// </summary>
 public partial class MainWindow : MatWindow
 {
@@ -58,7 +59,7 @@ public partial class MainWindow : MatWindow
         TitleBar.CloseRequested += (_, e) =>
         {
             e.Handled = true;
-            HideToTray();
+            CloseToTrayOrExit();
         };
 
         var command = Ui.CommandKey.Name;
@@ -178,6 +179,7 @@ public partial class MainWindow : MatWindow
     /// <summary>Tray, second start, Dock: show the window in front.</summary>
     public void ShowFromTray()
     {
+        TrayBehavior.ApplyDock(windowShown: true);
         Show();
         if (WindowState == WindowState.Minimized)
         {
@@ -333,20 +335,38 @@ public partial class MainWindow : MatWindow
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        // The X (and Alt+F4) only hides: KommasKorrektus keeps running in the tray / menu bar.
+        // The X (and Alt+F4) only hides: KommasKorrektus keeps running in the tray / menu bar – unless "Anwendung ins Tray minimieren" is
+        // off (the default): then it ends.
         if (!IsExiting)
         {
             e.Cancel = true;
-            HideToTray();
+            CloseToTrayOrExit();
         }
 
         base.OnClosing(e);
     }
 
-    private void HideToTray()
+    /// <summary>
+    /// Raised when closing the window should end KommasKorrektus ("Anwendung ins Tray minimieren" is off); App ends it (and saves). Tests
+    /// listen here instead of ending the test host.
+    /// </summary>
+    public event EventHandler? ExitRequested;
+
+    /// <summary>
+    /// The X, Alt+F4 and Cmd+W: into the tray after saving when "Anwendung ins Tray minimieren" is on (macOS: out of the Dock as well), else
+    /// KommasKorrektus ends.
+    /// </summary>
+    public void CloseToTrayOrExit()
     {
+        if (!TrayBehavior.MinimizeToTray)
+        {
+            ExitRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         SaveAll();
         Hide();
+        TrayBehavior.ApplyDock(windowShown: false);
     }
 
     private DocumentsPage CreateDocumentsPage()
