@@ -65,7 +65,7 @@ import, the Word export with tracked changes, the check).
   the one that linked it; the others get everything through MatCloud (two computers can never make the same document twice on the
   website). *Über diesen Computer abgleichen* in the project form moves it. Ending the link keeps everything on both sides;
   linking the same project again goes on where it stopped.
-- **Einstellungen**: Allgemein (autostart, appearance, the name written into Word), Editor, Prüfung (the rules), Website (the sign-in in
+- **Einstellungen**: Allgemein (autostart, *Anwendung ins Tray minimieren*, appearance, the name written into Word), Editor, Prüfung (the rules), Website (the sign-in in
   the browser, the account, *Jetzt abgleichen*, its address
   and links to customers, time, offers, invoices), Cloud (MatCloud sign-in in the browser or with a password), Updates, Erweitert.
   About is the version at the foot of the menu.
@@ -85,12 +85,18 @@ import, the Word export with tracked changes, the check).
   granted to (rule "Nur freigegeben"). The launcher installs, updates and starts it and hands it its MatCloud sign-in.
 - **Windows**: `KommasKorrektusSetup.exe` from the release `release-channel` (or `nightly-channel`). The program is
   its own setup: it installs per user (no administrator), with Start menu entry, desktop shortcut and autostart as chosen, and
-  uninstalls from *Installierte Apps*. Quiet: `KommasKorrektusSetup.exe --quiet [--autostart=no] [--desktop-shortcut=no] [--start]`.
+  uninstalls from *Installierte Apps*. Quiet: `KommasKorrektusSetup.exe --quiet [--autostart=yes] [--desktop-shortcut=no]
+  [--automatic-updates=no] [--minimize-to-tray=yes] [--start]` (the defaults: autostart and the tray off, shortcut and automatic updates on).
 - **macOS**: `KommasKorrektus-macOS-arm64.dmg` (Apple Silicon) or `-x64.dmg` (Intel), drag it into *Programme* (signed ad hoc:
   the first start goes through right click › Öffnen).
 - **Updates** (OTA): the app checks its own channel at start and every 6 hours; *Updates automatisch installieren* (on by default)
-  installs without asking and restarts in the tray, unsaved text is saved first. Settings › Updates installs by hand.
-- **Autostart**: at sign-in, hidden in the tray / menu bar (Windows: Run key, macOS: LaunchAgent).
+  installs without asking and restarts (the window comes back when it was open), unsaved text is saved first. Settings › Updates installs
+  by hand.
+- **Closing the window** ends KommasKorrektus (after saving): an ordinary app without a tray icon. With *Anwendung ins Tray minimieren*
+  (Einstellungen › Allgemein, the setup, ThixLauncher; off by default) it keeps running in the tray / menu bar instead, and on macOS it is
+  in the Dock only while its window is open.
+- **Autostart** (off by default): at sign-in, with its window – hidden in the tray / menu bar when it minimizes into the tray (Windows:
+  Run key, macOS: LaunchAgent).
 
 ## Build, run, test
 

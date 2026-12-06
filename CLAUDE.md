@@ -167,6 +167,14 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   `WindowWidth` / `WindowHeight` (the normal size, also while maximised) / `WindowMode` (Normal | Maximized | FullScreen, anything else is
   Normal) are written only by `SettingsService.Remember` from `PlacementChanged`; tests call `CapturePlacement()` (its 600 ms timer is a
   `DispatcherTimer`, see above).
+- **"Anwendung ins Tray minimieren"** (`AppSettings.MinimizeToTray`, **off** by default: an editing studio is closed when the work is
+  done; `installer.json` `minimizeToTray`, `--minimize-to-tray=yes|no` for `--quiet` / `--update` / `--configure` – ThixLauncher asks
+  it and passes it –, the setup's switch `tray`, Einstellungen › Allgemein). `TrayBehavior` (UI project) holds the words and applies it:
+  on, the tray icon (macOS: menu bar) shows, the X / Alt+F4 / the title bar's close only hide the window after saving
+  (`MainWindow.CloseToTrayOrExit`), a start with `--autostart` / `--tray` stays hidden, and on macOS the Dock shows the app only while
+  its window is open (activation policy regular / accessory; `Program` sets `ShowInDock` from the setting); off, no tray icon (the
+  `TrayIcon` object stays for the notifications, only its icon is hidden), closing raises `MainWindow.ExitRequested` and `App` ends like
+  the tray's "Beenden", every start shows the window, an ordinary app in the Dock. Autostart is off by default too.
 - **Gotcha**: a maximized `MatWindow` with its own title bar reaches 8 px past the screen on Windows; `MainWindow` keeps its content off
   that frame (`Padding = OffScreenMargin`), else the status bar of the editor is cut off (ThixGate had the same). Rows of buttons are
   `ActionBar`s: when they do not fit, every button after the first shows only its icon (ThixGate's rule) before they wrap.

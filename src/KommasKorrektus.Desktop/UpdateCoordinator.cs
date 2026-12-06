@@ -42,7 +42,8 @@ internal static class UpdateCoordinator
 
     /// <summary>
     /// Downloads and starts the installation, then ends KommasKorrektus; the update starts it again - with its window when the update was asked
-    /// for there (<paramref name="showWindow"/>) or the window was open, else quietly in the tray.
+    /// for there (<paramref name="showWindow"/>) or the window was open, else quietly in the tray (with "Anwendung ins Tray minimieren" off
+    /// always with its window: App).
     /// </summary>
     public static async Task InstallAsync(UpdateManifest manifest, IProgress<double>? progress = null, bool showWindow = false)
     {
