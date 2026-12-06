@@ -11,9 +11,9 @@ namespace KommasKorrektus.Desktop.Core.Business;
 /// manifest as <c>"installer"</c>, where ThixLauncher and ThixInstall read it).</item>
 /// <item><see cref="Parse"/>: the command line of SETUP-05 – <c>--quiet</c> (install), <c>--update</c>, <c>--configure</c>
 /// (only apply), <c>--uninstall</c>, <c>--start</c>, and the options <c>--desktop-shortcut=yes|no</c>, <c>--autostart=yes|no</c>,
-/// <c>--automatic-updates=yes|no</c>, <c>--file-types=.md,.txt|none|default</c>. A wrong value fails at once (exit code 2).</item>
+/// <c>--automatic-updates=yes|no</c>, <c>--minimize-to-tray=yes|no</c>, <c>--file-types=.md,.txt|none|default</c>. A wrong value fails at once (exit code 2).</item>
 /// <item><see cref="Current"/> and <see cref="Apply"/>: what the installed app has, and making it so (shortcut, autostart,
-/// automatic updates).</item>
+/// automatic updates, the tray).</item>
 /// </list>
 /// KommasKorrektus opens no files: its <c>fileTypes</c> are empty, so <c>--file-types</c> takes only <c>none</c> or <c>default</c>.
 /// An app that offers file types associates them here (ThixFred: Platform/Windows/FileAssociations, Mac/MacFileAssociations).
@@ -28,6 +28,7 @@ public static class InstallerOptions
     public const string DesktopShortcutOption = "--desktop-shortcut";
     public const string AutostartOption = "--autostart";
     public const string AutomaticUpdatesOption = "--automatic-updates";
+    public const string MinimizeToTrayOption = "--minimize-to-tray";
     public const string FileTypesOption = "--file-types";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -42,7 +43,8 @@ public static class InstallerOptions
         Config.DesktopShortcut?.Default ?? false,
         Config.Autostart?.Default ?? false,
         Config.AutomaticUpdates?.Default ?? false,
-        Config.FileTypes.Where(type => type.Default).Select(type => type.Extension).ToList());
+        Config.FileTypes.Where(type => type.Default).Select(type => type.Extension).ToList(),
+        Config.MinimizeToTray?.Default ?? false);
 
     /// <summary>Another configuration (tests); null = installer.json again.</summary>
     public static void UseConfigForTests(InstallerConfig? config) => _config = config;
@@ -73,8 +75,9 @@ public static class InstallerOptions
                 DesktopShortcutOption => choices with { DesktopShortcut = Switch(name, value, Config.DesktopShortcut) },
                 AutostartOption => choices with { Autostart = Switch(name, value, Config.Autostart) },
                 AutomaticUpdatesOption => choices with { AutomaticUpdates = Switch(name, value, Config.AutomaticUpdates) },
+                MinimizeToTrayOption => choices with { MinimizeToTray = Switch(name, value, Config.MinimizeToTray) },
                 FileTypesOption => choices with { FileTypes = FileTypes(value) },
-                _ => throw new BusinessException($"Unbekannte Option „{name}“. Möglich: {DesktopShortcutOption}, {AutostartOption}, {AutomaticUpdatesOption}, {FileTypesOption}."),
+                _ => throw new BusinessException($"Unbekannte Option „{name}“. Möglich: {DesktopShortcutOption}, {AutostartOption}, {AutomaticUpdatesOption}, {MinimizeToTrayOption}, {FileTypesOption}."),
             };
         }
 
@@ -106,6 +109,11 @@ public static class InstallerOptions
             arguments.Add($"{AutomaticUpdatesOption}={YesNo(updates)}");
         }
 
+        if (choices.MinimizeToTray is { } tray)
+        {
+            arguments.Add($"{MinimizeToTrayOption}={YesNo(tray)}");
+        }
+
         if (choices.FileTypes is { } types)
         {
             arguments.Add($"{FileTypesOption}={(types.Count == 0 ? "none" : string.Join(',', types))}");
@@ -119,7 +127,8 @@ public static class InstallerOptions
         OperatingSystem.IsWindows() && InstallService.HasDesktopShortcut,
         AutostartService.IsEnabled(),
         SettingsService.Get().InstallUpdatesAutomatically,
-        []);
+        [],
+        SettingsService.Get().MinimizeToTray);
 
     /// <summary>
     /// Makes the choices so for the program <paramref name="executable"/> (the installed one). Only offered options are
@@ -157,6 +166,19 @@ public static class InstallerOptions
             catch (BusinessException exception)
             {
                 // a configuration locked by policy keeps its value
+                log(exception.Message);
+            }
+        }
+
+        if (Config.MinimizeToTray is not null && choices.MinimizeToTray is { } tray)
+        {
+            try
+            {
+                SettingsService.Update(settings => settings with { MinimizeToTray = tray });
+                log(tray ? "Läuft nach dem Schließen im Tray weiter" : "Kein Symbol im Tray, Schließen beendet");
+            }
+            catch (BusinessException exception)
+            {
                 log(exception.Message);
             }
         }

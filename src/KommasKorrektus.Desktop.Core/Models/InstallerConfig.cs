@@ -16,6 +16,12 @@ public sealed record InstallerConfig
     /// <summary>Install updates without asking (full auto update).</summary>
     public InstallerSwitch? AutomaticUpdates { get; init; }
 
+    /// <summary>
+    /// "Anwendung ins Tray minimieren": on, the icon in the tray (macOS: the menu bar) and closing the window only hides it (macOS: in the
+    /// Dock only while a window is open); off, no tray icon and closing the window ends the app.
+    /// </summary>
+    public InstallerSwitch? MinimizeToTray { get; init; }
+
     /// <summary>The file types the app can open; each one may be associated with it. KommasKorrektus opens no files: empty.</summary>
     public IReadOnlyList<InstallerFileType> FileTypes { get; init; } = [];
 }
@@ -40,14 +46,16 @@ public sealed record InstallerFileType
 /// The choices of one install: a value per option, null = not given (a first install takes the default of the
 /// <see cref="InstallerConfig"/>, an installed app keeps what it has). <see cref="FileTypes"/> lists the extensions to associate.
 /// </summary>
-public sealed record InstallChoices(bool? DesktopShortcut = null, bool? Autostart = null, bool? AutomaticUpdates = null, IReadOnlyList<string>? FileTypes = null)
+public sealed record InstallChoices(bool? DesktopShortcut = null, bool? Autostart = null, bool? AutomaticUpdates = null, IReadOnlyList<string>? FileTypes = null,
+    bool? MinimizeToTray = null)
 {
     /// <summary>These choices where given, <paramref name="fallback"/> where not.</summary>
     public InstallChoices Over(InstallChoices fallback) => new(
         DesktopShortcut ?? fallback.DesktopShortcut,
         Autostart ?? fallback.Autostart,
         AutomaticUpdates ?? fallback.AutomaticUpdates,
-        FileTypes ?? fallback.FileTypes);
+        FileTypes ?? fallback.FileTypes,
+        MinimizeToTray ?? fallback.MinimizeToTray);
 }
 
 /// <summary>What the command line of the program asks for (SETUP-05).</summary>

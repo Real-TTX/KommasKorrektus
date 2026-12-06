@@ -7,7 +7,8 @@ internal static class Program
 {
     /// <summary>
     /// One program for everything (App decides): the application and - on Windows - its setup.
-    /// The application ends only through "Beenden" (tray / menu bar), not when its window closes.
+    /// The application ends through "Beenden" (tray / menu bar) – when its window closes only with "Anwendung ins Tray minimieren" off
+    /// (TrayBehavior).
     /// </summary>
     [STAThread]
     public static int Main(string[] args)
@@ -36,8 +37,9 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            // A window app with a menu bar icon: in the Dock while it runs (a click on it shows the window again).
-            .With(new MacOSPlatformOptions { ShowInDock = true })
+            // "Anwendung ins Tray minimieren" on: it starts in the menu bar only, the Dock shows it while its window is open (TrayBehavior);
+            // off: an ordinary app in the Dock
+            .With(new MacOSPlatformOptions { ShowInDock = !KommasKorrektus.Desktop.Core.Business.SettingsService.Get().MinimizeToTray })
             .With(new Win32PlatformOptions { OverlayPopups = true })
             .LogToTrace();
 }

@@ -16,8 +16,12 @@
           <!-- ===== General ===== -->
           <TabItem x:Name="GeneralTabItem" Header="Allgemein">
             <StackPanel>
-              <mat:MatSettingRow Title="Bei der Anmeldung starten" Description="KommasKorrektus startet unsichtbar im Infobereich / in der Menüleiste und gleicht deine Projekte mit der Cloud ab.">
+              <mat:MatSettingRow Title="Bei der Anmeldung starten" Description="KommasKorrektus startet mit seinem Fenster und gleicht deine Projekte mit der Cloud ab – bei „Anwendung ins Tray minimieren“ unsichtbar im Infobereich / in der Menüleiste.">
                 <ToggleSwitch x:Name="AutostartSwitch" OnContent="" OffContent="" AutomationProperties.Name="Bei der Anmeldung starten" />
+              </mat:MatSettingRow>
+              <!-- "Anwendung ins Tray minimieren" (TrayBehavior: its description says what it does on this system) -->
+              <mat:MatSettingRow x:Name="TrayRow" Title="Anwendung ins Tray minimieren">
+                <ToggleSwitch x:Name="TraySwitch" OnContent="" OffContent="" AutomationProperties.Name="Anwendung ins Tray minimieren" />
               </mat:MatSettingRow>
               <mat:MatSettingRow Title="Erscheinungsbild">
                 <ComboBox x:Name="ThemeChoice" MinWidth="170" AutomationProperties.Name="Erscheinungsbild">
