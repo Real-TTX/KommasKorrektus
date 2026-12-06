@@ -51,14 +51,17 @@ public sealed class PlatformTests : IDisposable
         Assert.Contains("Installation abgeschlossen", steps);
         Assert.False(AutostartService.IsEnabled());
         Assert.True(SettingsService.Get().InstallUpdatesAutomatically, "not given: the default of installer.json");
+        Assert.False(SettingsService.Get().MinimizeToTray, "not given: the default of installer.json");
 
         // An update keeps the shortcuts as they are; a given option changes it.
         InstallService.Install(source, null, _ => { });
         Assert.True(File.Exists(InstallService.DesktopShortcut));
         Assert.False(AutostartService.IsEnabled());
-        InstallService.Install(source, new InstallChoices(Autostart: true, AutomaticUpdates: false), _ => { });
+        InstallService.Install(source, new InstallChoices(Autostart: true, AutomaticUpdates: false, MinimizeToTray: true), _ => { });
         Assert.True(AutostartService.IsEnabled());
         Assert.False(SettingsService.Get().InstallUpdatesAutomatically);
+        Assert.True(SettingsService.Get().MinimizeToTray);
+        Assert.True(InstallerOptions.Current().MinimizeToTray);
         Assert.True(File.Exists(InstallService.DesktopShortcut));
         Assert.Equal((true, true, false), (InstallerOptions.Current().DesktopShortcut, InstallerOptions.Current().Autostart, InstallerOptions.Current().AutomaticUpdates));
 
@@ -81,6 +84,9 @@ public sealed class PlatformTests : IDisposable
         Assert.Null(request.Choices.FileTypes);
         Assert.Equal(["--desktop-shortcut=yes", "--autostart=no", "--automatic-updates=no"], InstallerOptions.ToArguments(request.Choices));
         Assert.Equal(SetupAction.Update, InstallerOptions.Parse(["--update", "--autostart=yes"]).Action);
+        Assert.False(InstallerOptions.Parse(["--configure", "--minimize-to-tray=no"]).Choices.MinimizeToTray);
+        Assert.True(InstallerOptions.Parse(["--quiet", "--minimize-to-tray=yes"]).Choices.MinimizeToTray);
+        Assert.Equal(["--minimize-to-tray=yes"], InstallerOptions.ToArguments(new InstallChoices(MinimizeToTray: true)));
         Assert.Empty(InstallerOptions.Parse(["--configure", "--file-types=none"]).Choices.FileTypes!);
         Assert.Empty(InstallerOptions.Parse(["--quiet", "--file-types=default"]).Choices.FileTypes!);
         Assert.Equal(SetupAction.Uninstall, InstallerOptions.Parse(["--uninstall", "--quiet"]).Action);
@@ -90,13 +96,15 @@ public sealed class PlatformTests : IDisposable
         Assert.Equal(SetupAction.None, InstallerOptions.Parse(["--tray"]).Action);
 
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--autostart=vielleicht"]));
+        Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--minimize-to-tray=vielleicht"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--file-types=.txt"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--color=blue"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--tray", "--autostart=yes"]));
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--uninstall", "--desktop-shortcut=no"]));
 
-        InstallerOptions.UseConfigForTests(InstallerOptions.Config with { DesktopShortcut = null });
+        InstallerOptions.UseConfigForTests(InstallerOptions.Config with { DesktopShortcut = null, MinimizeToTray = null });
         Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--desktop-shortcut=yes"]));
+        Assert.Throws<BusinessException>(() => InstallerOptions.Parse(["--quiet", "--minimize-to-tray=yes"]));
     }
 
     [Fact]
@@ -106,8 +114,11 @@ public sealed class PlatformTests : IDisposable
         Assert.NotNull(config.Autostart);
         Assert.NotNull(config.DesktopShortcut);
         Assert.NotNull(config.AutomaticUpdates);
+        Assert.NotNull(config.MinimizeToTray);
         Assert.Empty(config.FileTypes);
-        Assert.Equal((true, true, true), (InstallerOptions.Defaults.DesktopShortcut, InstallerOptions.Defaults.Autostart, InstallerOptions.Defaults.AutomaticUpdates));
+        // an editing studio: opened to work in, not started at sign-in, and closing it ends it
+        Assert.Equal((true, false, true), (InstallerOptions.Defaults.DesktopShortcut, InstallerOptions.Defaults.Autostart, InstallerOptions.Defaults.AutomaticUpdates));
+        Assert.False(InstallerOptions.Defaults.MinimizeToTray);
     }
 
     [Fact]
@@ -119,8 +130,8 @@ public sealed class PlatformTests : IDisposable
         }
 
         var options = KommasKorrektus.Desktop.Setup.KommasKorrektusSetup.Options().ToDictionary(option => option.Key, option => option.IsOn);
-        Assert.Equal(new Dictionary<string, bool> { ["autostart"] = true, ["shortcut"] = true, ["updates"] = true }, options);
-        Assert.Equal(new InstallChoices(true, true, true), KommasKorrektus.Desktop.Setup.KommasKorrektusSetup.Choices(options));
+        Assert.Equal(new Dictionary<string, bool> { ["autostart"] = false, ["tray"] = false, ["shortcut"] = true, ["updates"] = true }, options);
+        Assert.Equal(new InstallChoices(true, false, true, MinimizeToTray: false), KommasKorrektus.Desktop.Setup.KommasKorrektusSetup.Choices(options));
     }
 
     [Fact]
