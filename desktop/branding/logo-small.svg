@@ -1,10 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256">
-  <!-- KommasKorrektus favicon / small icon (16-32 px): full-bleed violet tile, the comma with its hat larger and white; no band, no sparkles. -->
-  <rect x="0" y="0" width="256" height="256" rx="60" fill="#A43BD0"/>
-  <g transform="translate(24 22) scale(8.6)">
-    <path d="M6.6 9.7C8.9 8.6 10.6 6.4 11.8 4 12.6 2.5 13.6 1.4 15.3.8 14.7 2.6 14.9 4.5 15.7 6.5 16.4 8 17 8.9 17.6 9.7z" fill="#FFFFFF"/>
-    <ellipse cx="12.1" cy="10.4" rx="7.4" ry="1.7" fill="#FFFFFF"/>
-    <circle cx="12.3" cy="16.2" r="4.2" fill="#FFFFFF"/>
-    <path d="M16.1 17.2c-.1 3.4-2 5.3-6.5 6.3 2.3-1.6 3-3.2 2.4-4.9z" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- KommasKorrektus: ein Komma mit Professorenhut und ein Funkeln. Icon system (Matthix.Apps proposals/icon-system): main colour #A43BD0. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#C278FD"/>
+      <stop offset="1" stop-color="#921FBD"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F8EBFF"/>
+    </linearGradient>
+    <filter id="lift" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#42015A" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#tile)"/>
+  <path d="M64 76L68 86L78 90L68 94L64 104L60 94L50 90L60 86Z" fill="#FFFFFF" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="url(#paper)" filter="url(#lift)">
+  <path d="M92.2 110.7 C106.9 103.7 117.8 89.6 125.4 74.2 C130.6 64.6 137 57.6 147.8 53.8 C144 65.3 145.3 77.4 150.4 90.2 C154.9 99.8 158.7 105.6 162.6 110.7 Z"/>
+  <ellipse cx="127.4" cy="115.2" rx="47.4" ry="9.9"/>
+  <circle cx="128.6" cy="158.1" r="25.6"/>
+  <path d="M151.7 164.5 C151 186.2 138.9 198.4 111.4 204.2 C126.1 193.9 130.6 183.7 126.7 172.8 Z"/>
   </g>
+  <path d="M110.1 100.5 L153 100.5" stroke="#730997" stroke-opacity="0.4" stroke-width="7" stroke-linecap="round"/>
 </svg>
