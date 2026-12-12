@@ -12,7 +12,7 @@ name: desktop
 #   every build      : workflow artifact "KommasKorrektus-<version>" (all packages + update manifest)
 #   main (push or manual run) : rolling release "release-channel" (OTA feed of release builds) + versioned release "desktop-v<version>"
 #   dev  (push or manual run) : rolling pre-release "nightly-channel" (OTA feed of nightly builds)
-# The rolling releases carry the names of every Thix app: the ThixLauncher reads them (its AppCatalog). Only the versioned releases are
+# The rolling releases carry the names of every Thix app: the MatLauncher reads them (its AppCatalog). Only the versioned releases are
 # prefixed with "desktop-" (the repository is shared with the web app, whose Docker images come from build.yml).
 # The server is MatCloud (its own repository); src/KommasKorrektus.Desktop.Core/MatCloud is the copy of its contract.
 
@@ -159,7 +159,7 @@ jobs:
 
   macos:
     needs: version
-    # The Intel runner, like the ThixLauncher: macos-latest (Apple Silicon) was not handed out for hours ("not acquired by Runner").
+    # The Intel runner, like the MatLauncher: macos-latest (Apple Silicon) was not handed out for hours ("not acquired by Runner").
     # Both packages are cross-published from here; the tests run on x64.
     runs-on: macos-15-intel
     steps:
@@ -208,7 +208,7 @@ jobs:
     needs: [version, windows, macos]
     runs-on: ubuntu-latest
     steps:
-      # installer.json: the install options (SETUP-08) go into the manifest as "installer" (ThixLauncher, ThixInstall)
+      # installer.json: the install options (SETUP-08) go into the manifest as "installer" (MatLauncher, ThixInstall)
       - uses: actions/checkout@v4
         with:
           path: source

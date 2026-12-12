@@ -171,7 +171,7 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   Normal) are written only by `SettingsService.Remember` from `PlacementChanged`; tests call `CapturePlacement()` (its 600 ms timer is a
   `DispatcherTimer`, see above).
 - **"Anwendung ins Tray minimieren"** (`AppSettings.MinimizeToTray`, **off** by default: an editing studio is closed when the work is
-  done; `installer.json` `minimizeToTray`, `--minimize-to-tray=yes|no` for `--quiet` / `--update` / `--configure` – ThixLauncher asks
+  done; `installer.json` `minimizeToTray`, `--minimize-to-tray=yes|no` for `--quiet` / `--update` / `--configure` – MatLauncher asks
   it and passes it –, the setup's switch `tray`, Einstellungen › Allgemein). `TrayBehavior` (UI project) holds the words and applies it:
   on, the tray icon (macOS: menu bar) shows, the X / Alt+F4 / the title bar's close only hide the window after saving
   (`MainWindow.CloseToTrayOrExit`), a start with `--autostart` / `--tray` stays hidden, and on macOS the Dock shows the app only while
@@ -182,7 +182,7 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   that frame (`Padding = OffScreenMargin`), else the status bar of the editor is cut off (ThixGate had the same). Rows of buttons are
   `ActionBar`s: when they do not fit, every button after the first shows only its icon (ThixGate's rule) before they wrap.
 - **Releases** of the desktop app: the rolling OTA feeds have the names of every Thix app, `release-channel` and `nightly-channel`
-  (`UpdateService.ReleaseTag`), because the **ThixLauncher** reads them too (KommasKorrektus is in its `AppCatalog`, hidden by the rule
+  (`UpdateService.ReleaseTag`), because the **MatLauncher** reads them too (KommasKorrektus is in its `AppCatalog`, hidden by the rule
   "Nur freigegeben" of the store on thixapps.de: only granted accounts see it); only the versioned releases are prefixed, `desktop-v<version>`
   (the repository is shared with the web app). `.github/workflows/desktop.yml` builds every branch (main release, dev nightly, the rest
   local), macOS on `macos-15-intel`. The OTA download reads the releases without a token: the repository is public.

@@ -31,7 +31,7 @@ public sealed record UpdateCheckResult(bool IsUpdateAvailable, string Message, U
 
 /// <summary>
 /// Over-the-air updates from GitHub releases. Each channel has one rolling release whose files every build
-/// replaces: "release-channel" (branch main) and "nightly-channel" (branch dev) – the names every Thix app uses, so the ThixLauncher
+/// replaces: "release-channel" (branch main) and "nightly-channel" (branch dev) – the names every Thix app uses, so the MatLauncher
 /// (AppCatalog, FeedKind.ChannelManifest) installs and updates KommasKorrektus from the same releases. A build only looks at its own
 /// channel; local builds never update themselves.
 ///

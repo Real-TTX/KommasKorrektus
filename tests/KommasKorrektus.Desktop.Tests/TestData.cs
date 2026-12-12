@@ -22,7 +22,7 @@ internal sealed class TestData : IDisposable
         AppPaths.UseDirectoryForTests(Folder);
         SettingsStore.Reset();
         TokenStore.UseMemoryForTests(true);
-        CloudHandoff.Folder = Path.Combine(Folder, "handoff"); // never the sign-in a real ThixLauncher left
+        CloudHandoff.Folder = Path.Combine(Folder, "handoff"); // never the sign-in a real MatLauncher left
         AccessPolicy.UsePolicyReaderForTests(_ => false);
         CloudClient.HandlerForTests = null;
         WebClient.HandlerForTests = null;

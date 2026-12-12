@@ -134,7 +134,7 @@ public static class SyncService
     }
 
     /// <summary>
-    /// At start: the sign-in ThixLauncher left when it installed KommasKorrektus (<see cref="CloudHandoff"/>). While this computer is not connected,
+    /// At start: the sign-in MatLauncher left when it installed KommasKorrektus (<see cref="CloudHandoff"/>). While this computer is not connected,
     /// KommasKorrektus fetches its own token with it and is connected without the browser; the hand-over is removed when it was used or had expired, and
     /// kept when the cloud did not answer (the next start tries again). Returns the account it signed in with, or null. Never throws.
     /// </summary>
@@ -166,19 +166,19 @@ public static class SyncService
         }
         catch (Exception exception) when (exception is CloudException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            Log.Warning($"The sign-in of ThixLauncher could not be fetched ({exception.Message}); trying again at the next start");
+            Log.Warning($"The sign-in of MatLauncher could not be fetched ({exception.Message}); trying again at the next start");
             return null;
         }
 
         CloudHandoff.Remove(CloudApps.Komma);
         if (login is null || IsConnected)
         {
-            Log.Info("The sign-in of ThixLauncher was used or had expired");
+            Log.Info("The sign-in of MatLauncher was used or had expired");
             return null;
         }
 
         await CompleteSignInAsync(url, login);
-        Log.Info("Connected with the sign-in of ThixLauncher");
+        Log.Info("Connected with the sign-in of MatLauncher");
         return login.Account.DisplayName.Length > 0 ? login.Account.DisplayName : login.Account.UserName;
     }
 
