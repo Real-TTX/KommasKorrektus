@@ -24,7 +24,7 @@ On the violet of the web app, the hat with a golden band, two golden sparkles.
 cd desktop/tools && npm install && node render-icons.js
 ```
 
-The script renders with the installed Microsoft Edge (headless) and also writes `src/KommasKorrektus.Desktop/Assets/*`
+The script renders with Playwright's headless shell (headless) and also writes `src/KommasKorrektus.Desktop/Assets/*`
 (`kommaskorrektus.ico`, the tray icons, the logos). The macOS variants `png/kommaskorrektus-mac-*.png` keep the margin Apple asks
 for around the tile; `scripts/package-macos.sh` builds the `.icns` from them. MatCloud has a copy of the logo in
 `src/MatCloud/wwwroot/img/apps/kommaskorrektus*` (the app id `komma`).

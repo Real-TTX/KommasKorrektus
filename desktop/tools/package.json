@@ -1,7 +1,7 @@
 {
   "name": "kommaskorrektus-desktop-tools",
   "private": true,
-  "description": "Build helpers: renders the logo into PNG/ICO files (render-icons.js) with the installed Microsoft Edge.",
+  "description": "Build helpers: renders the logo into PNG/ICO files (render-icons.js) with Playwright's headless shell.",
   "scripts": {
     "icons": "node render-icons.js"
   },
