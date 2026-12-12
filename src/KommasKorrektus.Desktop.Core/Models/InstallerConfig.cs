@@ -2,7 +2,7 @@ namespace KommasKorrektus.Desktop.Core.Models;
 
 /// <summary>
 /// What the setup of this app offers (SETUP-08 of MatDesign): <c>installer.json</c> of KommasKorrektus.Desktop.Core, embedded in the program
-/// and published as the block <c>"installer"</c> of the update manifest – so ThixLauncher and ThixInstall ask the same
+/// and published as the block <c>"installer"</c> of the update manifest – so MatLauncher and ThixInstall ask the same
 /// questions as the setup assistant and pass the answers to the quiet install. An option that is null is not offered.
 /// </summary>
 public sealed record InstallerConfig

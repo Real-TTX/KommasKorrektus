@@ -171,7 +171,7 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   that frame (`Padding = OffScreenMargin`), else the status bar of the editor is cut off (ThixGate had the same). Rows of buttons are
   `ActionBar`s: when they do not fit, every button after the first shows only its icon (ThixGate's rule) before they wrap.
 - **Releases** of the desktop app: the rolling OTA feeds have the names of every Thix app, `release-channel` and `nightly-channel`
-  (`UpdateService.ReleaseTag`), because the **ThixLauncher** reads them too (KommasKorrektus is in its `AppCatalog`, hidden by the rule
+  (`UpdateService.ReleaseTag`), because the **MatLauncher** reads them too (KommasKorrektus is in its `AppCatalog`, hidden by the rule
   "Nur freigegeben" of the store on thixapps.de: only granted accounts see it); only the versioned releases are prefixed, `desktop-v<version>`
   (the repository is shared with the web app). `.github/workflows/desktop.yml` builds every branch (main release, dev nightly, the rest
   local), macOS on `macos-15-intel`. The OTA download reads the releases without a token: the repository is public.

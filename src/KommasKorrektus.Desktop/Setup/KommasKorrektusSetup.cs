@@ -111,7 +111,7 @@ internal static class KommasKorrektusSetup
 
     /// <summary>
     /// The switches of the Options step from the install options (installer.json, SETUP-08), each on as its default: the same
-    /// questions ThixLauncher asks before it installs quietly.
+    /// questions MatLauncher asks before it installs quietly.
     /// </summary>
     internal static IEnumerable<MatSetupOption> Options()
     {

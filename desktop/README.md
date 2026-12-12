@@ -81,7 +81,7 @@ import, the Word export with tracked changes, the check).
 
 ## Install
 
-- **ThixLauncher**: KommasKorrektus is an app of its catalog, but hidden: the store on thixapps.de shows it only to the accounts it is
+- **MatLauncher**: KommasKorrektus is an app of its catalog, but hidden: the store on thixapps.de shows it only to the accounts it is
   granted to (rule "Nur freigegeben"). The launcher installs, updates and starts it and hands it its MatCloud sign-in.
 - **Windows**: `KommasKorrektusSetup.exe` from the release `release-channel` (or `nightly-channel`). The program is
   its own setup: it installs per user (no administrator), with Start menu entry, desktop shortcut and autostart as chosen, and
@@ -112,8 +112,8 @@ dotnet run --project src/KommasKorrektus.Desktop -- --snapshot docs/images/deskt
 
 | Branch | Version | Published |
 |---|---|---|
-| `main` | `1.0.<build>-<date>` (release) | `release-channel` (OTA, ThixLauncher) + `desktop-v<version>` |
-| `dev` | `nightly-<build>-<date>` | `nightly-channel` (OTA, ThixLauncher, pre-release) |
+| `main` | `1.0.<build>-<date>` (release) | `release-channel` (OTA, MatLauncher) + `desktop-v<version>` |
+| `dev` | `nightly-<build>-<date>` | `nightly-channel` (OTA, MatLauncher, pre-release) |
 | any other, pull requests | `local-<date>` | workflow artifact only |
 | a local build | `local-<date>` | – (no updates) |
 
