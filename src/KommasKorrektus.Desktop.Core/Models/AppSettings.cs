@@ -148,7 +148,7 @@ public sealed record WebSettings
     public bool IsConnected => Address.Length > 0 && DeviceId > 0;
 }
 
-/// <summary>The connection to MatCloud (ThixCloud). The device token is stored protected (DPAPI / Keychain), not in here.</summary>
+/// <summary>The connection to MatCloud. The device token is stored protected (DPAPI / Keychain), not in here.</summary>
 public sealed record CloudSettings
 {
     /// <summary>The address of the cloud, e.g. https://cloud.example.com. Empty = not connected.</summary>
