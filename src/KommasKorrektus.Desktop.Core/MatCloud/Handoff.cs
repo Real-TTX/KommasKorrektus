@@ -1,16 +1,16 @@
-// MatCloud.Contract 1.12.0 – a copy from MatCloud, do not edit here
+// MatCloud.Contract 1.32.0 – a copy from MatCloud, do not edit here
 using System.Text.Json;
 
 namespace MatCloud.Contract;
 
 /// <summary>
-/// The sign-in ThixLauncher leaves for an app it installs: the cloud, the poll token of a confirmed sign-in (<see cref="CloudContract.DeviceHandoff"/>)
+/// The sign-in MatLauncher leaves for an app it installs: the cloud, the poll token of a confirmed sign-in (<see cref="CloudContract.DeviceHandoff"/>)
 /// and the account, for people.
 /// </summary>
 public sealed record DeviceHandoff(string ServerUrl, string PollToken, string UserName, DateTimeOffset ExpiresAt);
 
 /// <summary>
-/// The hand-over of a sign-in between the Thix apps of one computer and one user: ThixLauncher writes one file per app before it runs the app's setup
+/// The hand-over of a sign-in between the Thix apps of one computer and one user: MatLauncher writes one file per app before it runs the app's setup
 /// (<see cref="Write"/>); the app looks for it at its start while it is not connected (<see cref="Find"/>), fetches its token with
 /// <see cref="MatCloudClient.RedeemHandoffAsync"/> and removes the file (<see cref="Remove"/>) – also when the hand-over had expired, but not when the
 /// cloud could not be reached (then it tries again at the next start). The file holds a secret that works once and for a day: it lives in the

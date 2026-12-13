@@ -1,4 +1,4 @@
-// MatCloud.Contract 1.12.0 – a copy from MatCloud, do not edit here
+// MatCloud.Contract 1.32.0 – a copy from MatCloud, do not edit here
 namespace MatCloud.Contract;
 
 /// <summary>
@@ -70,7 +70,7 @@ public sealed record AccountInfo(
     string ServerVersion);
 
 /// <summary>
-/// POST <see cref="CloudContract.DeviceHandoff"/> by ThixLauncher: a sign-in for <paramref name="App"/> on the launcher's computer, for the account of the
+/// POST <see cref="CloudContract.DeviceHandoff"/> by MatLauncher: a sign-in for <paramref name="App"/> on the launcher's computer, for the account of the
 /// launcher, already confirmed. The app fetches its token with <see cref="CloudContract.DeviceLinkPoll"/> and the poll token (it finds both in
 /// <see cref="CloudHandoff"/>); the device of the app is made only then, with the launcher's device name and platform.
 /// </summary>
