@@ -14,7 +14,7 @@ namespace KommasKorrektus.Desktop;
 /// </summary>
 internal static class TrayBehavior
 {
-    /// <summary>The words of the option – the same in Einstellungen, the setup and ThixLauncher's install dialog.</summary>
+    /// <summary>The words of the option – the same in Einstellungen, the setup and MatLauncher's install dialog.</summary>
     public const string Title = "Anwendung ins Tray minimieren";
 
     /// <summary>The setting as it is stored.</summary>
