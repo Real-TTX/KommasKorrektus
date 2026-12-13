@@ -105,6 +105,9 @@ The editing desk for Windows and macOS: **.NET 10, Avalonia 11.3 with MatDesktop
 `KommasKorrektus.Core` (diff, DOCX / PDF import, Word export with tracked changes and comments, PDF, the check). The scaffolding (setup,
 OTA updates, autostart, tray, self test, snapshots, CI) comes from the Thix apps (ThixScribe). UI language German.
 
+Tray-Standard (entschieden 13.12.2026): "Anwendung ins Tray minimieren" off, autostart off (new installations; a settings.json without
+the value reads it as off, an autostart already set up stays).
+
 ```powershell
 dotnet build KommasKorrektus.Desktop.slnx                     # 0 warnings, 0 errors (net10.0-windows10.0.19041.0 on Windows, net10.0 elsewhere)
 dotnet test tests/KommasKorrektus.Desktop.Tests                # CoreTests, SyncTests (FakeCloud), WebSyncTests (FakeWeb), PlatformTests, UiTests (headless, the snapshots too)
