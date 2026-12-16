@@ -161,7 +161,7 @@ jobs:
     needs: version
     # The Intel runner, like the MatLauncher: macos-latest (Apple Silicon) was not handed out for hours ("not acquired by Runner").
     # Both packages are cross-published from here; the tests run on x64.
-    runs-on: macos-15-intel
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || fromJSON('["self-hosted","macOS","ARM64","mac-mini"]') }}
     steps:
       - uses: actions/checkout@v4
 
