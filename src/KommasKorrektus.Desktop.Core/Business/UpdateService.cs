@@ -69,7 +69,7 @@ public static class UpdateService
         $"https://github.com/{AppInfo.Repository}/releases/tag/{ReleaseTag(channel)}";
 
     /// <summary>A Mac app only updates itself as an app bundle (not when started with "dotnet run").</summary>
-    public static bool CanUpdate => !AppInfo.IsLocalBuild && !AccessPolicy.AreUpdatesDisabled &&
+    public static bool CanUpdate => !AppInfo.IsLocalBuild && !AccessPolicy.AreUpdatesDisabled && !LauncherLink.IsManaged &&
                                     (OperatingSystem.IsWindows() || (OperatingSystem.IsMacOS() && MacAppBundle.Current is not null));
 
     public static async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken = default)
