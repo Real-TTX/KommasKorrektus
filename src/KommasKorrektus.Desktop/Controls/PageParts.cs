@@ -47,7 +47,12 @@ internal static class PageParts
         return panel;
     }
 
-    public static Border Badge(string text, bool soft = true) => new Border { Child = new TextBlock { Text = text } }.Themed(soft ? "MatBadge.Soft" : "MatBadge");
+    /// <summary>A badge; its word stands in the middle. MatDesktop does both from 0.6.2 on (<c>MatBadge.CentresChild</c>, <c>MatBadge.Padding</c>): take them out here with that copy.</summary>
+    public static Border Badge(string text, bool soft = true) => new Border
+    {
+        Padding = OperatingSystem.IsMacOS() ? new Thickness(6, 2, 6, 0) : OperatingSystem.IsWindows() ? new Thickness(6, 0, 6, 2) : new Thickness(6, 0),
+        Child = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center },
+    }.Themed(soft ? "MatBadge.Soft" : "MatBadge");
 
     /// <summary>A button with an icon and a text; <paramref name="theme"/> "MatButton.Primary", "MatButton.Danger" … or null for the plain one.</summary>
     public static Button Button(string icon, string text, string? theme = null, string? tip = null)

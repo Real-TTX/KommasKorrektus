@@ -80,6 +80,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# A UUID of its own, before signing: with the one of every .NET program macOS takes the app for another one and never asks for "Lokales Netzwerk" (Apple TN3179).
+perl "$root/scripts/macho-uuid.pl" "$app/Contents/MacOS/KommasKorrektus" "info.schmoldt.kommaskorrektus/$rid"
+
 # Ad-hoc signature: Apple Silicon runs only signed code. A Developer ID signature + notarization can replace it later.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
