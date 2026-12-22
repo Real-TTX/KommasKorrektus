@@ -120,6 +120,7 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   app id `komma`, the general sync) keeps projects, documents, versions, remarks and the original files (in `FilePart`s of 1 MB, base64)
   the same on every device. **The website** (`AppSettings.WebAddress`, `WebLinks`): customers, offers, invoices, share links and the
   portal are the web app's (the app opens its pages); a project **linked** with a project there is synced (next bullet).
+  The sign-in at MatCloud starts with `https://matcloud.info` (`SyncService.DefaultServerUrl`) while no cloud was used yet; the address used before stays, also after signing out.
 - **Website sync** (`WebSyncService`, `WebClient`; the web side is `Services/Desktop/` + `Pages/Account/Desktop`; both use
   `Core/Desktop/DesktopContract.cs`, **change the contract on both sides**). Sign-in like MatCloud's in the browser: a code confirmed by a
   signed-in staff user, then a bearer device token (web: SHA-256 hash in `DesktopDevice`, acts as that user via `ICurrentUser.RunAs`;
