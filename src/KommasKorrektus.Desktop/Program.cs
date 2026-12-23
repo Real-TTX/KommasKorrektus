@@ -30,6 +30,8 @@ internal static class Program
             return Snapshot.Run(args);
         }
 
+        // A Mac opens no window while its display sleeps (Avalonia cannot start): the start waits until somebody wakes it.
+        MatDesktop.MatDisplay.WaitUntilOn(args);
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 
