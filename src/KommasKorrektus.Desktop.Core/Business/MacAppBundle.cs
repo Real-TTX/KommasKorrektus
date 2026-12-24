@@ -45,7 +45,7 @@ public static class MacAppBundle
         var script = Path.Combine(AppPaths.UpdateDirectory, "replace-app.sh");
         File.WriteAllText(script, ReplacementScript(Environment.ProcessId, bundle, newBundle, Path.Combine(AppPaths.LogDirectory, "update.log")));
         Log.Info($"Replacing {bundle} after the exit of process {Environment.ProcessId}");
-        Process.Start(new ProcessStartInfo("/bin/sh") { ArgumentList = { script }, UseShellExecute = false });
+        StartDetached(script);
     }
 
     /// <summary>The script that swaps the bundles. Paths are passed as single-quoted shell words.</summary>
@@ -68,6 +68,22 @@ public static class MacAppBundle
         open "$BUNDLE" --args --tray
 
         """;
+
+    /// <summary>
+    /// Starts the script so that it outlives KommasKorrektus. macOS ends what a program leaves behind: started at sign-in, KommasKorrektus is the job of a LaunchAgent, and
+    /// launchd kills the rest of its process group (the update was never installed and KommasKorrektus stayed away until the next sign-in); after a program
+    /// of the Dock the login window sends SIGTERM about a second later. So the script gets a process group of its own ("set -m"; bash by name: dash and zsh
+    /// cannot do that without a terminal) and ignores SIGTERM. When the shell has ended, the script is on its own.
+    /// </summary>
+    internal static void StartDetached(string script)
+    {
+        using var shell = Process.Start(new ProcessStartInfo("/bin/bash")
+        {
+            ArgumentList = { "-c", "trap '' TERM; set -m; /bin/sh \"$1\" </dev/null >/dev/null 2>&1 &", "bash", script },
+            UseShellExecute = false,
+        })!;
+        shell.WaitForExit();
+    }
 
     internal static string Quote(string value) => "'" + value.Replace("'", "'\\''") + "'";
 
