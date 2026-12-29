@@ -16,7 +16,7 @@
                 <TextBlock FontSize="{DynamicResource Mat.FontSize2xl}" FontWeight="SemiBold">
                   <Run Text="Kommas" /><Run Text="Korrektus" Foreground="{DynamicResource Mat.AccentText}" />
                 </TextBlock>
-                <TextBlock Text="Lektorat und Korrektorat für Windows und macOS" Theme="{StaticResource MatText.Muted}" />
+                <TextBlock Text="Lektorat und Korrektorat für Windows, macOS und Linux" Theme="{StaticResource MatText.Muted}" />
                 <SelectableTextBlock x:Name="VersionText" FontSize="{DynamicResource Mat.FontSizeSm}" />
               </StackPanel>
             </StackPanel>
