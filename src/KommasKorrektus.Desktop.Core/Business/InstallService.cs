@@ -85,7 +85,7 @@ public static class InstallService
             log("Programmdatei kopiert");
         }
 
-        CreateShortcut(StartMenuShortcut, "Speicheranalyse");
+        CreateShortcut(StartMenuShortcut, "Lektorat und Korrektorat");
         log("Startmenü-Eintrag angelegt");
 
         // also an update writes them again: the autostart points at the installed file
@@ -222,7 +222,7 @@ public static class InstallService
     {
         if (wanted)
         {
-            CreateShortcut(DesktopShortcut, "Speicheranalyse");
+            CreateShortcut(DesktopShortcut, "Lektorat und Korrektorat");
         }
         else
         {
