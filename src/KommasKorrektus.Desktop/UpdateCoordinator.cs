@@ -68,7 +68,7 @@ internal static class UpdateCoordinator
         try
         {
             var result = await CheckAsync();
-            if (result is { IsUpdateAvailable: true, Manifest: { } manifest } && settings.InstallUpdatesAutomatically)
+            if (result is { IsUpdateAvailable: true, Manifest: { } manifest } && settings.InstallUpdatesAutomatically && UpdateService.MayInstallAutomatically(manifest))
             {
                 if (App.Instance.IsMainWindowShown && App.Instance.MainWindow is { } window && DateTime.UtcNow - window.LastActivity < QuietTime)
                 {
