@@ -1,11 +1,14 @@
-// MatDesktop 0.4.0 – a copy from MatDesign, do not edit here
+// MatDesktop 0.4.1 – a copy from MatDesign, do not edit here
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace MatDesktop;
 
@@ -60,7 +63,91 @@ public class MatWindow : Window
         {
             ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
             ExtendClientAreaTitleBarHeightHint = 0;
+            if (OperatingSystem.IsLinux())
+            {
+                UseLinuxFrame();
+            }
         }
+    }
+
+    // ---- Linux
+
+    private const double LinuxEdge = 6;
+    private Border? _linuxFrame;
+
+    /// <summary>
+    /// The window managers of Linux know no content that reaches into their title bar: theirs would stand above the own one. So the window has no frame of theirs, and what comes with
+    /// that frame is done here: a line around the window and edges to drag. A dialog without <see cref="UseOwnTitleBar"/> keeps the title bar of the system.
+    /// </summary>
+    private void UseLinuxFrame()
+    {
+        SystemDecorations = SystemDecorations.None;
+        if (_linuxFrame is not null)
+        {
+            return;
+        }
+
+        _linuxFrame = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false }.Use(Border.BorderBrushProperty, "Mat.Border");
+        TemplateApplied += (_, _) =>
+        {
+            if (this.GetVisualChildren().FirstOrDefault() is Panel root && _linuxFrame.Parent is null)
+            {
+                root.Children.Add(_linuxFrame);
+            }
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty)
+            {
+                _linuxFrame.IsVisible = WindowState == WindowState.Normal;
+            }
+        };
+        StandardCursorType? shown = null;
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            var next = EdgeAt(e) switch
+            {
+                WindowEdge.North or WindowEdge.South => StandardCursorType.SizeNorthSouth,
+                WindowEdge.West or WindowEdge.East => StandardCursorType.SizeWestEast,
+                WindowEdge.NorthWest => StandardCursorType.TopLeftCorner,
+                WindowEdge.NorthEast => StandardCursorType.TopRightCorner,
+                WindowEdge.SouthWest => StandardCursorType.BottomLeftCorner,
+                WindowEdge.SouthEast => StandardCursorType.BottomRightCorner,
+                _ => (StandardCursorType?)null,
+            };
+            if (next != shown)
+            {
+                shown = next;
+                Cursor = next is { } type ? new Cursor(type) : null;
+            }
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (EdgeAt(e) is { } edge && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                e.Handled = true;
+                BeginResizeDrag(edge, e);
+            }
+        }, RoutingStrategies.Tunnel);
+    }
+
+    private WindowEdge? EdgeAt(PointerEventArgs e) =>
+        CanResize && WindowState == WindowState.Normal ? EdgeAt(e.GetPosition(this), Bounds.Size) : null;
+
+    /// <summary>The edge or corner of a window of this size that a point lies on.</summary>
+    internal static WindowEdge? EdgeAt(Point at, Size size)
+    {
+        var (left, right) = (at.X < LinuxEdge, at.X >= size.Width - LinuxEdge);
+        var (top, bottom) = (at.Y < LinuxEdge, at.Y >= size.Height - LinuxEdge);
+        return top && left ? WindowEdge.NorthWest
+            : top && right ? WindowEdge.NorthEast
+            : bottom && left ? WindowEdge.SouthWest
+            : bottom && right ? WindowEdge.SouthEast
+            : top ? WindowEdge.North
+            : bottom ? WindowEdge.South
+            : left ? WindowEdge.West
+            : right ? WindowEdge.East
+            : null;
     }
 
     /// <summary>The usable area of the screen the window is on (or the primary screen) in device-independent pixels.</summary>

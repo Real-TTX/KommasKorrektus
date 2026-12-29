@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs a package in a home folder of its own, starts the app on a virtual screen and removes it again.
-# A copy from MatLauncher tools/linux (docs/LINUX.md). Needs xvfb, dbus, x11-utils, imagemagick.
+# A copy from MatLauncher tools/linux (docs/LINUX.md). Needs xvfb, dbus, x11-utils, imagemagick; with openbox the window has what a desktop does to it.
 #
 #   scripts/smoke-linux.sh <package.tar.gz> <folder for the picture and the output>
 set -euo pipefail
@@ -27,13 +27,17 @@ desktop-file-validate "$HOME/.local/share/applications/$exe.desktop"
 missing="$(find "$HOME/.local/opt/$exe" -name '*.so*' -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u || true)"
 [ -z "$missing" ] || echo "::warning::$exe: missing libraries: $missing"
 
+if command -v openbox > /dev/null; then
+  openbox > /dev/null 2>&1 &
+  sleep 1
+fi
 "$program" > "$out/$exe.txt" 2>&1 &
 pid=$!
 echo "$exe: started as $pid"
 window=''
 for _ in $(seq 1 45); do
   kill -0 $pid 2>/dev/null || break
-  window="$(timeout 10 xwininfo -root -tree 2>/dev/null | grep -E '^ +0x' | grep -vE 'has no name|[^0-9]1x1\+|10x10\+' | head -3 || true)"
+  window="$(timeout 10 xwininfo -root -tree 2>/dev/null | grep -E '^ +0x' | grep -vE 'has no name|"[Oo]penbox"|[^0-9]1x1\+|10x10\+' | head -3 || true)"
   [ -n "$window" ] && break
   sleep 1
 done
