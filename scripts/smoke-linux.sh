@@ -17,7 +17,9 @@ unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_STATE_HOME
 work="$(mktemp -d)"
 tar -C "$work" -xzf "$package"
 exe="$(basename "$(ls -d "$work"/*/)")"
-"$work/$exe/install.sh"
+echo "$exe: package unpacked"
+timeout 60 "$work/$exe/install.sh"
+echo "$exe: installed"
 program="$HOME/.local/opt/$exe/$exe"
 test -x "$program"
 test -s "$HOME/.local/share/icons/hicolor/256x256/apps/$(echo "$exe" | tr '[:upper:]' '[:lower:]').png"
@@ -27,15 +29,16 @@ missing="$(find "$HOME/.local/opt/$exe" -name '*.so*' -type f -exec ldd {} \; 2>
 
 "$program" > "$out/$exe.txt" 2>&1 &
 pid=$!
+echo "$exe: started as $pid"
 window=''
 for _ in $(seq 1 45); do
   kill -0 $pid 2>/dev/null || break
-  window="$(xwininfo -root -tree 2>/dev/null | grep -E '^ +0x' | grep -vE 'has no name|[^0-9]1x1\+|10x10\+' | head -3 || true)"
+  window="$(timeout 10 xwininfo -root -tree 2>/dev/null | grep -E '^ +0x' | grep -vE 'has no name|[^0-9]1x1\+|10x10\+' | head -3 || true)"
   [ -n "$window" ] && break
   sleep 1
 done
 sleep 6
-import -window root "$out/$exe.png" || true
+timeout 20 import -window root "$out/$exe.png" || true
 echo "windows: $window"
 if ! kill -0 $pid 2>/dev/null; then
   cat "$out/$exe.txt"
@@ -52,7 +55,7 @@ for _ in $(seq 1 20); do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
 kill -KILL $pid 2>/dev/null || true
 # what the app wrote about itself: an error in its log is worth a look, not a failure
 grep -rhiE '\b(error|exception)\b' "$HOME/.local/share" --include='*.log' 2>/dev/null | head -20 || true
-"$HOME/.local/opt/$exe/install.sh" --remove
+"$HOME/.local/opt/$exe/install.sh" --remove < /dev/null
 test ! -e "$HOME/.local/opt/$exe"
 test ! -e "$HOME/.local/share/applications/$exe.desktop"
 echo "$exe: installed, started, removed"
