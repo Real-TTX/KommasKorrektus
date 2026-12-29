@@ -2,7 +2,7 @@
 
 A self-hosted editing studio and back office for manuscript editors: ASP.NET Core 10 Razor Pages, EF Core 10 on PostgreSQL 17,
 one container (port **2930**) plus a database. The user-facing text is **German**; code, comments and docs are English.
-Next to it the **desktop app** for Windows and macOS (Avalonia, `src/KommasKorrektus.Desktop*`, see the section *Desktop app* below and
+Next to it the **desktop app** for Windows, macOS and Linux (Avalonia, `src/KommasKorrektus.Desktop*`, see the section *Desktop app* below and
 `desktop/README.md`): the text work standalone, the business side over the website, the data on every device through MatCloud.
 
 ## Commands
@@ -100,7 +100,7 @@ before driving the app.
 
 ## Desktop app
 
-The editing desk for Windows and macOS: **.NET 10, Avalonia 11.3 with MatDesktop 0.4** (the desktop toolkit of MatDesign, a COPY in
+The editing desk for Windows, macOS and Linux: **.NET 10, Avalonia 11.3 with MatDesktop 0.4** (the desktop toolkit of MatDesign, a COPY in
 `src/KommasKorrektus.Desktop/MatDesktop`, never edit), **AvaloniaEdit** (the editor), **SQLite** (`kommaskorrektus.db`), the text engine of
 `KommasKorrektus.Core` (diff, DOCX / PDF import, Word export with tracked changes and comments, PDF, the check). The scaffolding (setup,
 OTA updates, autostart, tray, self test, snapshots, CI) comes from the Thix apps (ThixScribe). UI language German.
@@ -187,6 +187,10 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   "Nur freigegeben" of the store on thixapps.de: only granted accounts see it); only the versioned releases are prefixed, `desktop-v<version>`
   (the repository is shared with the web app). `.github/workflows/desktop.yml` builds every branch (main release, dev nightly, the rest
   local), macOS on `macos-15-intel`. The OTA download reads the releases without a token: the repository is public.
+- **Linux** (x86-64): `scripts/package-linux.sh` builds `KommasKorrektus-linux-x64.tar.gz` with its `install.sh` (no root,
+  `~/.local/opt/KommasKorrektus`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on an
+  empty desktop in the CI job `linux`. The three scripts and `LinuxApp.cs` are COPIES from MatLauncher (`tools/linux`; package, places and
+  limits: its docs/LINUX.md): never edit them here, change them there and run `node tools/linux/copy.mjs ../KommasKorrektus`.
 
 ## Git
 
