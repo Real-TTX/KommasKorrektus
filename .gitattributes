@@ -12,3 +12,4 @@
 *.zip binary
 *.kkbak binary
 *.woff2 binary
+*.sh text eol=lf

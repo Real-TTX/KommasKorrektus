@@ -147,7 +147,7 @@ public static class InstallerOptions
             if (autostart)
             {
                 AutostartService.WriteEntry(executable);
-                log(OperatingSystem.IsMacOS() ? "Startet bei der Anmeldung" : "Autostart bei der Windows-Anmeldung eingerichtet");
+                log(!OperatingSystem.IsWindows() ? "Startet bei der Anmeldung" : "Autostart bei der Windows-Anmeldung eingerichtet");
             }
             else
             {
