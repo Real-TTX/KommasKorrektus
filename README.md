@@ -129,6 +129,8 @@ for the accounts the store on thixapps.de grants it to; installed versions updat
 |---|---|
 | ![The desktop editor](docs/images/desktop/main-editor-light.png) **Desktop, editor**: changes, pins, remarks | ![The desktop check](docs/images/desktop/main-check-light.png) **Desktop, the check** |
 
+- **Linux** (x64): unpack `KommasKorrektus-linux-x64.tar.gz` and run `./install.sh` – no root needed; `./install.sh --remove` removes it.
+
 ## Quick start
 
 You need Docker with Compose. The release stack is one app and one database:
