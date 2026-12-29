@@ -28,8 +28,9 @@ public sealed record UpdateManifest(
     [property: JsonPropertyName("publishedAt")] DateTimeOffset PublishedAt,
     [property: JsonPropertyName("packages")] Dictionary<string, UpdatePackage>? Packages = null);
 
-/// <summary>What a check found. <paramref name="CanInstall"/>: KommasKorrektus can install the update itself; false: the person downloads it from the release page.</summary>
-public sealed record UpdateCheckResult(bool IsUpdateAvailable, string Message, UpdateManifest? Manifest = null, bool CanInstall = true);
+/// <summary>What a check found. <paramref name="CanInstall"/>: KommasKorrektus can install the update itself; false: the person downloads it from the release page.
+/// <paramref name="HasFailed"/>: it was tried before, and the build that runs is still the older one.</summary>
+public sealed record UpdateCheckResult(bool IsUpdateAvailable, string Message, UpdateManifest? Manifest = null, bool CanInstall = true, bool HasFailed = false);
 
 /// <summary>
 /// Over-the-air updates from GitHub releases. Each channel has one rolling release whose files every build
@@ -147,9 +148,10 @@ public static class UpdateService
             return new UpdateCheckResult(true, DownloadText(manifest), manifest, CanInstall: false);
         }
 
-        return new UpdateCheckResult(true, WasAttempted(manifest)
+        var hasFailed = WasAttempted(manifest);
+        return new UpdateCheckResult(true, hasFailed
             ? $"Version {manifest.Version} ließ sich nicht installieren. Neuer Versuch oder Download von GitHub."
-            : $"Version {manifest.Version} ist verfügbar.", manifest);
+            : $"Version {manifest.Version} ist verfügbar.", manifest, HasFailed: hasFailed);
     }
 
     /// <summary>KommasKorrektus.app lies where this person may not write: they replace it by hand.</summary>

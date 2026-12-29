@@ -32,12 +32,14 @@ public sealed class UpdateFailureTests : IDisposable
         using var http = UpdateService.UseHttpHandlerForTests(new Channel(manifest, _requests));
         using var installer = UpdateService.UseInstallerForTests(_started.Add);
         Assert.True(UpdateService.MayInstallAutomatically(manifest));
+        Assert.False((await UpdateService.CheckAsync()).HasFailed);
         await UpdateService.DownloadAndStartInstallerAsync(manifest);
         Assert.EndsWith($"Package-7.{Extension}", Assert.Single(_started));
 
         // the old build runs again and finds the same update: only the person tries it once more, and the next build gets its own try
         Assert.False(UpdateService.MayInstallAutomatically(manifest));
         Assert.True(UpdateService.MayInstallAutomatically(Manifest(8)));
+        Assert.True((await UpdateService.CheckAsync()).HasFailed); // the settings show it as a warning
     }
 
     [Fact]

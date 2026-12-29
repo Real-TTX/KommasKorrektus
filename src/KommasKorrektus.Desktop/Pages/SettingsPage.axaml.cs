@@ -576,7 +576,7 @@ public partial class SettingsPage : UserControl
     {
         _availableUpdate = result.Manifest;
         InstallUpdateButton.IsVisible = result is { IsUpdateAvailable: true, CanInstall: true }; // else the message names the way
-        UpdateMessage.Show(result.Message, result.IsUpdateAvailable ? InfoSeverity.Success : InfoSeverity.Info);
+        UpdateMessage.Show(result.Message, result.HasFailed ? InfoSeverity.Warning : result.IsUpdateAvailable ? InfoSeverity.Success : InfoSeverity.Info);
     }
 
     private async void OnInstallUpdateClick(object? sender, RoutedEventArgs e)
