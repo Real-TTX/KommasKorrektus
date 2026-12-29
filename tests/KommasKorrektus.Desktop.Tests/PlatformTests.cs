@@ -187,6 +187,7 @@ public sealed class PlatformTests : IDisposable
         Assert.Equal("KommasKorrektus-macOS-arm64.zip", UpdateService.PackageFor(manifest, "osx-arm64")!.File);
         Assert.Null(UpdateService.PackageFor(manifest, "osx-x64"));
         Assert.True(UpdateService.IsSafeFileName("KommasKorrektusSetup.exe"));
+        Assert.True(UpdateService.IsSafeFileName("KommasKorrektus-linux-x64.tar.gz"));
         Assert.False(UpdateService.IsSafeFileName("../evil.exe"));
         Assert.False(UpdateService.IsSafeFileName("setup.ps1"));
     }
