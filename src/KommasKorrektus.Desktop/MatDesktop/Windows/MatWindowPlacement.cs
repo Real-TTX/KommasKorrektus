@@ -1,4 +1,4 @@
-// MatDesktop 0.4.1 – a copy from MatDesign, do not edit here
+// MatDesktop 0.4.3 – a copy from MatDesign, do not edit here
 // Plain C#, only System: the rule of where a window starts, testable without a screen.
 namespace MatDesktop;
 

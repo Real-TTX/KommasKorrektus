@@ -1,4 +1,4 @@
-// MatDesktop 0.4.1 – a copy from MatDesign, do not edit here
+// MatDesktop 0.4.3 – a copy from MatDesign, do not edit here
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -114,15 +114,15 @@ public static class MatTheme
     /// <summary>A token colour as an Avalonia colour.</summary>
     public static Color ToColor(MatRgba c) => Color.FromArgb(c.A8, c.R8, c.G8, c.B8);
 
-    /// <summary>The font of the interface: Segoe UI Variable on Windows (the system's), the system font on macOS, the stack of the web elsewhere.</summary>
+    /// <summary>The font of the interface: Segoe UI Variable on Windows (the system's), the system font on macOS, the one of the desktop on Linux (<see cref="MatFonts"/>).</summary>
     public static FontFamily UiFont() => OperatingSystem.IsWindows()
         ? new FontFamily("Segoe UI Variable Text, Segoe UI")
-        : OperatingSystem.IsMacOS() ? FontFamily.Default : new FontFamily(Stack(MatTokens.Type.Font, "-apple-system", "BlinkMacSystemFont", "sans-serif"));
+        : OperatingSystem.IsLinux() ? new FontFamily(MatFonts.Sans) : FontFamily.Default;
 
-    /// <summary>The monospaced font for versions, ports, codes: Cascadia Mono or Consolas on Windows, the stack of the web elsewhere.</summary>
+    /// <summary>The monospaced font for versions, ports, codes: Cascadia Mono or Consolas on Windows, the stack of the web on macOS, the one of the system on Linux.</summary>
     public static FontFamily MonoFont() => OperatingSystem.IsWindows()
         ? new FontFamily("Cascadia Mono, Consolas")
-        : new FontFamily(Stack(MatTokens.Type.Mono, "ui-monospace", "monospace"));
+        : OperatingSystem.IsLinux() ? new FontFamily(MatFonts.Mono) : new FontFamily(Stack(MatTokens.Type.Mono, "ui-monospace", "monospace"));
 
     /// <summary>A CSS font stack as an Avalonia family list, without the names only a browser knows.</summary>
     internal static string Stack(string css, params string[] browserOnly) => string.Join(", ", css.Split(',')

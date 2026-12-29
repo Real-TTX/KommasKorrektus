@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using MatDesktop;
 
 namespace KommasKorrektus.Desktop;
 
@@ -39,6 +40,7 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .UseMatFonts()
             // "Anwendung ins Tray minimieren" on: it starts in the menu bar only, the Dock shows it while its window is open (TrayBehavior);
             // off: an ordinary app in the Dock
             .With(new MacOSPlatformOptions { ShowInDock = !KommasKorrektus.Desktop.Core.Business.SettingsService.Get().MinimizeToTray })
