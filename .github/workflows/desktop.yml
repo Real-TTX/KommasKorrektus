@@ -376,3 +376,4 @@ jobs:
           for arch in arm64 x64; do cp "KommasKorrektus-macOS-${arch}.dmg" "KommasKorrektus-${version}-macOS-${arch}.dmg"; done
           gh release create "desktop-v${version}" --target "$GITHUB_SHA" --title "KommasKorrektus Desktop ${version}" --generate-notes \
             "KommasKorrektusSetup-${version}.exe" "KommasKorrektus-${version}-macOS-arm64.dmg" "KommasKorrektus-${version}-macOS-x64.dmg"
+          gh release upload "desktop-v${version}" *-linux-x64.tar.gz
