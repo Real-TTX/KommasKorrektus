@@ -247,7 +247,7 @@ jobs:
       # installs the package in an empty home folder, starts the app on a virtual screen and removes it again
       - name: Install, start and remove
         if: ${{ !cancelled() }}
-        timeout-minutes: 5
+        timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail

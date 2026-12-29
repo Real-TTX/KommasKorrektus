@@ -266,13 +266,17 @@ internal static class LinuxApp
     [SupportedOSPlatform("linux")]
     public static void SaveSecret(string service, string account, string secret)
     {
+        var file = SecretFile(service, account);
         if (Keyring(() => LibSecret.Store(service, account, secret)))
         {
-            File.Delete(SecretFile(service, account));
+            if (File.Exists(file)) // from a time without a keyring; usually not even the folder is there, and then File.Delete throws
+            {
+                File.Delete(file);
+            }
+
             return;
         }
 
-        var file = SecretFile(service, account);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         File.Delete(file);
         using var stream = new FileStream(file, new FileStreamOptions

@@ -1,4 +1,4 @@
-// MatDesktop 0.4.3 – a copy from MatDesign, do not edit here
+// MatDesktop 0.4.4 – a copy from MatDesign, do not edit here
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Avalonia;
@@ -36,6 +36,7 @@ public class MatWindow : Window
         UseLayoutRounding = true;
         Opened += (_, _) => ApplyTitleBarTheme();
         ActualThemeVariantChanged += (_, _) => ApplyTitleBarTheme();
+        MatFileDrop.Take(this);
     }
 
     /// <summary>
