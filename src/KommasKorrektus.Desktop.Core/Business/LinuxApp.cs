@@ -261,56 +261,139 @@ internal static class LinuxApp
 
     /// <summary>
     /// Keeps a secret in the keyring of the desktop (GNOME Keyring, KWallet, KeePassXC: libsecret). On a computer without one it goes into a
-    /// file only this user can read (0600), like ssh keeps its keys. Never into the settings, never into a log.
+    /// file only this user can read (0600), like ssh keeps its keys. Never into the settings, never into a log. Waits for nobody: a closed keyring asks for its password
+    /// and one that has to be made for a new one, but the app has its secret at once, in that file until the keyring takes it.
     /// </summary>
     [SupportedOSPlatform("linux")]
     public static void SaveSecret(string service, string account, string secret)
     {
-        var file = SecretFile(service, account);
-        if (Keyring(() => LibSecret.Store(service, account, secret)))
+        if (IsKept(service, account, out _) || !Keyring(LibSecret.IsOpen) || !Keyring(() => LibSecret.Store(service, account, secret)))
         {
-            if (File.Exists(file)) // from a time without a keyring; usually not even the folder is there, and then File.Delete throws
+            Change(service, account, secret);
+        }
+    }
+
+    /// <summary>
+    /// The secret, or null. The keyring is closed when the computer signs in without a password: the desktop then asks for the one of the keyring, once in a run of
+    /// the app. Null after that means "not opened" as long as <see cref="IsKeyringLocked"/>, not "not there": nobody is signed out then, and no key is made anew.
+    /// A thread of its own waits here as long as the person needs: not while it holds a lock the window wants, too.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
+    public static string? ReadSecret(string service, string account)
+    {
+        if (!IsKept(service, account, out var secret))
+        {
+            var isOpen = IsOpenFor(service, account);
+            if (!IsKept(service, account, out secret) && isOpen) // it may have been changed while the person was asked
             {
-                File.Delete(file);
+                Keyring(() => (secret = LibSecret.Lookup(service, account)) is not null);
+            }
+        }
+
+        return string.IsNullOrEmpty(secret) ? null : secret;
+    }
+
+    /// <summary>Waits for nobody either: a closed keyring asks for its password, and the secret is gone for this app at once.</summary>
+    [SupportedOSPlatform("linux")]
+    public static void DeleteSecret(string service, string account)
+    {
+        if (IsKept(service, account, out _) || Keyring(() => LibSecret.IsLockedAway(service, account)))
+        {
+            Change(service, account, null);
+        }
+        else
+        {
+            Keyring(() => LibSecret.Clear(service, account));
+        }
+    }
+
+    /// <summary>What this run of the app changed and the keyring does not know yet, because somebody has to open or make it first: by the file of the secret, null for a deleted one.</summary>
+    private static readonly Dictionary<string, string?> Changes = [];
+
+    /// <summary>What the secret is does not stand in the keyring: it waits for that, or there is none and it lies in its file.</summary>
+    private static bool IsKept(string service, string account, out string? secret)
+    {
+        var file = SecretFile(service, account);
+        lock (Changes)
+        {
+            if (Changes.TryGetValue(file, out secret))
+            {
+                return true;
             }
 
+            secret = File.Exists(file) ? File.ReadAllText(file) : null;
+            return secret is not null;
+        }
+    }
+
+    /// <summary>For a keyring that is closed, has to be made or is not there. The file holds the secret until it is in the keyring, also when the app ends before.</summary>
+    [SupportedOSPlatform("linux")]
+    private static void Change(string service, string account, string? secret)
+    {
+        var file = SecretFile(service, account);
+        lock (Changes)
+        {
+            WriteSecretFile(file, secret);
+            var isOnItsWay = Changes.ContainsKey(file);
+            Changes[file] = secret;
+            if (!isOnItsWay)
+            {
+                Task.Factory.StartNew(() => BringIntoKeyring(service, account, file), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+        }
+    }
+
+    [SupportedOSPlatform("linux")]
+    private static void BringIntoKeyring(string service, string account, string file)
+    {
+        while (true)
+        {
+            var isOpen = OpenKeyring();
+            string? secret;
+            lock (Changes)
+            {
+                secret = Changes[file];
+            }
+
+            var isThere = isOpen && IsThere(() => secret is null ? LibSecret.Clear(service, account) : LibSecret.Store(service, account, secret));
+            lock (Changes)
+            {
+                if (isOpen && Changes[file] != secret) // changed once more meanwhile
+                {
+                    continue;
+                }
+
+                if (isThere)
+                {
+                    WriteSecretFile(file, null);
+                }
+
+                Changes.Remove(file);
+                return;
+            }
+        }
+    }
+
+    [SupportedOSPlatform("linux")]
+    private static void WriteSecretFile(string file, string? secret)
+    {
+        if (File.Exists(file)) // usually not even its folder is there, and then File.Delete throws
+        {
+            File.Delete(file);
+        }
+
+        if (secret is null)
+        {
             return;
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(file)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        File.Delete(file);
         using var stream = new FileStream(file, new FileStreamOptions
         {
             Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
         });
         using var writer = new StreamWriter(stream);
         writer.Write(secret);
-    }
-
-    [SupportedOSPlatform("linux")]
-    public static string? ReadSecret(string service, string account)
-    {
-        var file = SecretFile(service, account);
-        if (File.Exists(file))
-        {
-            return File.ReadAllText(file);
-        }
-
-        string? secret = null;
-        Keyring(() => (secret = LibSecret.Lookup(service, account)) is not null);
-        return string.IsNullOrEmpty(secret) ? null : secret;
-    }
-
-    [SupportedOSPlatform("linux")]
-    public static void DeleteSecret(string service, string account)
-    {
-        var file = SecretFile(service, account);
-        if (File.Exists(file))
-        {
-            File.Delete(file);
-        }
-
-        Keyring(() => LibSecret.Clear(service, account));
     }
 
     private static string SecretFile(string service, string account)
@@ -320,21 +403,113 @@ internal static class LinuxApp
         return Path.Combine(string.IsNullOrEmpty(data) ? Path.Combine(Home, ".local", "share") : data, "Thix", "secrets", name);
     }
 
-    /// <summary>A locked keyring asks for its password: the call waits for the person, but not for ever. False: no keyring here.</summary>
+    private static readonly object QuestionGate = new();
+    private static Task<bool>? _question;
+    private static bool _windowHasWaited;
+
+    /// <summary>The keyring is closed. False also when there is none.</summary>
+    [SupportedOSPlatform("linux")]
+    public static bool IsKeyringLocked() => Keyring(LibSecret.IsLocked);
+
+    /// <summary>The secret is there, but in a closed keyring. Never asks: for a page, and for a form, where an empty field does not mean "forget it" then.</summary>
+    [SupportedOSPlatform("linux")]
+    public static bool IsSecretLocked(string service, string account) => !IsKept(service, account, out _) && Keyring(() => LibSecret.IsLockedAway(service, account));
+
+    /// <summary>
+    /// Before the thread of the window reads a secret: a closed keyring asks for its password, and the window goes on meanwhile. <see cref="ReadSecret"/> does not wait
+    /// after that. Has ended already when the secret can be read, so nothing changes its order there. All who wait share one question: a list that is read again every
+    /// few seconds costs no thread.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
+    public static Task UnlockAsync(string service, string account) => IsSecretLocked(service, account) ? AskForKeyring() : Task.CompletedTask;
+
+    /// <summary>Asks for the password of the keyring only when it is needed for this secret. False: it stays closed.</summary>
+    [SupportedOSPlatform("linux")]
+    private static bool IsOpenFor(string service, string account) => !Keyring(() => LibSecret.IsLockedAway(service, account)) || OpenKeyring();
+
+    /// <summary>
+    /// For work that goes on by itself, a sync that got no secret: false when the keyring is open, else it waits until it is, or until <paramref name="stop"/>, and
+    /// returns true. The desktop asks for the password (once in a run of the app); when the person does not give it, the keyring is opened for another program some day.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
+    public static async Task<bool> WaitForKeyringAsync(CancellationToken stop, Action? onLocked = null)
+    {
+        if (!IsKeyringLocked())
+        {
+            return false;
+        }
+
+        if (!stop.IsCancellationRequested)
+        {
+            onLocked?.Invoke();
+        }
+
+        while (!stop.IsCancellationRequested && IsKeyringLocked())
+        {
+            var question = AskForKeyring();
+            var pause = Task.Delay(TimeSpan.FromSeconds(5), stop);
+            await Task.WhenAny(question.IsCompleted ? pause : question, pause).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    /// <summary>False: the keyring stays closed. A thread of its own waits for the person as long as it takes, the one of the window a minute, and only once.</summary>
+    [SupportedOSPlatform("linux")]
+    private static bool OpenKeyring()
+    {
+        if (!IsKeyringLocked())
+        {
+            return true;
+        }
+
+        var question = AskForKeyring();
+        if (!IsWindow)
+        {
+            question.Wait();
+        }
+        else if (!_windowHasWaited)
+        {
+            _windowHasWaited = !question.Wait(TimeSpan.FromSeconds(60));
+        }
+
+        return question.IsCompleted && !IsKeyringLocked();
+    }
+
+    /// <summary>This is the thread of the window. It is 1, also before there is one.</summary>
+    private static bool IsWindow => SynchronizationContext.Current is not null || Environment.CurrentManagedThreadId == 1;
+
+    /// <summary>The question of the desktop for the password of the keyring: one for all who wait, and none after a "no".</summary>
+    private static Task<bool> AskForKeyring()
+    {
+        lock (QuestionGate)
+        {
+            if (_question is null or { IsCompleted: true, Result: true }) // opened, and closed again since then
+            {
+                _question = Task.Factory.StartNew(() => IsThere(LibSecret.Unlock), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+
+            return _question;
+        }
+    }
+
+    /// <summary>A call that asks nobody. Should the keyring not answer, it does not wait for ever. False: no keyring here.</summary>
     private static bool Keyring(Func<bool> call)
     {
-        var work = Task.Run(() =>
-        {
-            try
-            {
-                return call();
-            }
-            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
-            {
-                return false;
-            }
-        });
+        var work = Task.Run(() => IsThere(call));
         return work.Wait(TimeSpan.FromSeconds(60)) && work.Result;
+    }
+
+    private static bool IsThere(Func<bool> call)
+    {
+        try
+        {
+            return call();
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The few calls of libsecret-1 (the variants with a hash table: the usual ones have variable arguments, which .NET cannot call).</summary>
@@ -342,27 +517,136 @@ internal static class LinuxApp
     {
         private const string Secret = "libsecret-1.so.0";
         private const string Glib = "libglib-2.0.so.0";
+        private const string GObject = "libgobject-2.0.so.0";
+        private const string Gio = "libgio-2.0.so.0";
 
-        public static bool Store(string service, string account, string secret) => With(service, account, (schema, attributes) =>
-        {
-            var stored = secret_password_storev_sync(schema, attributes, null, service, secret, 0, out var error);
-            Free(error);
-            return stored != 0 && error == 0;
-        });
+        public static bool IsLocked() => WithDefault(collection => secret_collection_get_locked(collection) != 0);
 
-        public static string? Lookup(string service, string account) => With(service, account, (schema, attributes) =>
+        /// <summary>A new secret goes in without a question. False also when there is no keyring yet.</summary>
+        public static bool IsOpen() => WithDefault(collection => secret_collection_get_locked(collection) == 0);
+
+        /// <summary>The secret is there, but in a closed keyring. Never asks.</summary>
+        public static bool IsLockedAway(string service, string account) => FindLocked(service, account)
+            ?? WithDefault(collection => secret_collection_get_locked(collection) != 0 && Count(collection) == 0); // some say nothing about a closed keyring: KeePassXC
+
+        /// <summary>Whether the keyring with the secret is closed, null when no keyring knows the secret. Never asks.</summary>
+        private static bool? FindLocked(string service, string account) => With<bool?>(service, account, (schema, attributes) =>
         {
-            var found = secret_password_lookupv_sync(schema, attributes, 0, out var error);
+            var found = secret_service_search_sync(0, schema, attributes, 0, 0, out var error);
             Free(error);
             if (found == 0)
             {
                 return null;
             }
 
-            var text = Marshal.PtrToStringUTF8(found);
-            secret_password_free(found);
-            return text;
+            var item = Marshal.ReadIntPtr(found); // one at most
+            var isLocked = secret_item_get_locked(item) != 0;
+            g_object_unref(item);
+            g_list_free(found);
+            return isLocked;
         });
+
+        private static nuint Count(nint collection)
+        {
+            var items = g_dbus_proxy_get_cached_property(collection, "Items");
+            if (items == 0)
+            {
+                return 0;
+            }
+
+            var count = g_variant_n_children(items);
+            g_variant_unref(items);
+            return count;
+        }
+
+        /// <summary>Asks the person and waits for the answer. False: the keyring is still closed (looked up, because KWallet answers a "no" like a "yes").</summary>
+        public static bool Unlock() => WithDefault(collection =>
+        {
+            var list = g_list_prepend(0, collection);
+            secret_service_unlock_sync(0, list, 0, 0, out var error);
+            Free(error);
+            g_list_free(list);
+            return true;
+        }) && !IsLocked();
+
+        /// <summary>The keyring new secrets go to; false when there is none.</summary>
+        private static bool WithDefault(Func<nint, bool> call)
+        {
+            var secrets = secret_service_get_sync(0, 0, out var error);
+            Free(error);
+            if (secrets == 0)
+            {
+                return false;
+            }
+
+            var collection = secret_collection_for_alias_sync(secrets, "default", 0, 0, out error);
+            Free(error);
+            try
+            {
+                return collection != 0 && call(collection);
+            }
+            finally
+            {
+                if (collection != 0)
+                {
+                    g_object_unref(collection);
+                }
+
+                g_object_unref(secrets);
+            }
+        }
+
+        /// <summary>
+        /// Secrets go to and from the keyring under a key both agree on when an app first needs one. With KWallet one in a hundred of these agreements fails (libsecret leaves
+        /// out a zero at the front, KWallet counts it), and that app would find none of its secrets until it ends: so it agrees on a new key.
+        /// </summary>
+        private const int Agreements = 5;
+
+        public static bool Store(string service, string account, string secret)
+        {
+            for (var agreement = 1; ; agreement++)
+            {
+                var isStored = With(service, account, (schema, attributes) =>
+                {
+                    var stored = secret_password_storev_sync(schema, attributes, null, service, secret, 0, out var error);
+                    Free(error);
+                    return stored != 0 && error == 0;
+                });
+                if (isStored && Lookup(service, account) == secret)
+                {
+                    return true;
+                }
+
+                if (agreement == Agreements || !IsOpen()) // nobody is asked twice to open or to make a keyring
+                {
+                    return false;
+                }
+
+                secret_service_disconnect();
+            }
+        }
+
+        public static string? Lookup(string service, string account)
+        {
+            for (var agreement = 1; ; agreement++)
+            {
+                var text = With(service, account, (schema, attributes) =>
+                {
+                    var found = secret_password_lookupv_sync(schema, attributes, 0, out var error);
+                    Free(error);
+                    var text = found == 0 ? null : Marshal.PtrToStringUTF8(found);
+                    secret_password_free(found);
+                    return text;
+                });
+                var isRead = text is not null && !text.Contains('\uFFFD'); // no UTF-8: read with the wrong key
+                if (isRead || agreement == Agreements || FindLocked(service, account) is not false)
+                {
+                    return text;
+                }
+
+                secret_service_disconnect();
+            }
+        }
 
         public static bool Clear(string service, string account) => With(service, account, (schema, attributes) =>
         {
@@ -390,6 +674,7 @@ internal static class LinuxApp
             {
                 Marshal.Copy(new byte[1024], 0, schema, 1024);
                 Marshal.WriteIntPtr(schema, 0, strings[0]);
+                Marshal.WriteInt32(schema, 8, 2); // DONT_MATCH_NAME: a closed keyring finds its secrets by service and account, but not by the name of the schema
                 Marshal.WriteIntPtr(schema, 16, strings[1]);
                 Marshal.WriteIntPtr(schema, 32, strings[2]);
                 table = g_hash_table_new(NativeLibrary.GetExport(glib, "g_str_hash"), NativeLibrary.GetExport(glib, "g_str_equal"));
@@ -423,6 +708,45 @@ internal static class LinuxApp
 
         [DllImport(Glib)]
         private static extern void g_error_free(nint error);
+
+        [DllImport(Glib)]
+        private static extern nint g_list_prepend(nint list, nint item);
+
+        [DllImport(Glib)]
+        private static extern void g_list_free(nint list);
+
+        [DllImport(Glib)]
+        private static extern nuint g_variant_n_children(nint value);
+
+        [DllImport(Glib)]
+        private static extern void g_variant_unref(nint value);
+
+        [DllImport(GObject)]
+        private static extern void g_object_unref(nint item);
+
+        [DllImport(Gio)]
+        private static extern nint g_dbus_proxy_get_cached_property(nint proxy, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+        [DllImport(Secret)]
+        private static extern nint secret_service_get_sync(int flags, nint cancellable, out nint error);
+
+        [DllImport(Secret)]
+        private static extern void secret_service_disconnect();
+
+        [DllImport(Secret)]
+        private static extern nint secret_collection_for_alias_sync(nint service, [MarshalAs(UnmanagedType.LPUTF8Str)] string alias, int flags, nint cancellable, out nint error);
+
+        [DllImport(Secret)]
+        private static extern int secret_collection_get_locked(nint collection);
+
+        [DllImport(Secret)]
+        private static extern nint secret_service_search_sync(nint service, nint schema, nint attributes, int flags, nint cancellable, out nint error);
+
+        [DllImport(Secret)]
+        private static extern int secret_item_get_locked(nint item);
+
+        [DllImport(Secret)]
+        private static extern int secret_service_unlock_sync(nint service, nint collections, nint cancellable, nint opened, out nint error);
 
         [DllImport(Secret)]
         private static extern int secret_password_storev_sync(nint schema, nint attributes, [MarshalAs(UnmanagedType.LPUTF8Str)] string? collection,

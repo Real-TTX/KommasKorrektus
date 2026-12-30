@@ -127,7 +127,7 @@ public static class WebSyncService
     {
         var settings = SettingsService.Get();
         Stop();
-        if (settings.Web.IsConnected && ReadToken(settings.Web) is { } token)
+        if (settings.Web.IsConnected && await Task.Run(() => ReadToken(settings.Web)) is { } token)
         {
             try
             {
@@ -149,7 +149,7 @@ public static class WebSyncService
     /// <summary>The projects on the website (to link one).</summary>
     public static async Task<IReadOnlyList<Contract.ProjectSummary>> ProjectsAsync(CancellationToken cancellationToken = default)
     {
-        using var client = ClientOrThrow();
+        using var client = await ClientOrThrowAsync(cancellationToken);
         try
         {
             return await client.ProjectsAsync(cancellationToken);
@@ -282,7 +282,7 @@ public static class WebSyncService
     public static async Task SyncOnceAsync(CancellationToken cancellationToken = default)
     {
         var web = SettingsService.Get().Web;
-        using var client = ClientOrThrow();
+        using var client = await ClientOrThrowAsync(cancellationToken);
         try
         {
             await RoundAsync(client, cancellationToken);
@@ -326,6 +326,12 @@ public static class WebSyncService
 
             var web = SettingsService.Get().Web;
             var token = ReadToken(web);
+            if (IsConnected && token is null && OperatingSystem.IsLinux() && await LinuxApp.WaitForKeyringAsync(stopToken,
+                    () => SetStatus(new WebStatus(WebState.Offline, "Schlüsselbund gesperrt – zum Entsperren die App neu starten", _status.LastSync))))
+            {
+                continue; // still signed in: a computer that signs in without a password has a closed keyring
+            }
+
             if (!IsConnected || token is null)
             {
                 SignedOut(web, "Der Zugang zur Website fehlt – bitte neu anmelden.");
@@ -1040,12 +1046,18 @@ public static class WebSyncService
 
     private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
 
-    private static WebClient ClientOrThrow()
+    /// <summary>Beside the thread of the window: on Linux the desktop may ask for the password of its keyring.</summary>
+    private static async Task<WebClient> ClientOrThrowAsync(CancellationToken cancellationToken)
     {
         var web = SettingsService.Get().Web;
-        return IsConnected && ReadToken(web) is { } token
-            ? WebClient.Create(web.Address, token)
-            : throw new BusinessException("Melde die Desktop-App zuerst bei der Website an (Einstellungen › Website).");
+        if (IsConnected && await Task.Run(() => ReadToken(web), cancellationToken).WaitAsync(cancellationToken) is { } token)
+        {
+            return WebClient.Create(web.Address, token);
+        }
+
+        throw new BusinessException(IsConnected && TokenStore.IsLocked(AccountKey(web.Address, web.Email))
+            ? "Der Schlüsselbund ist gesperrt. Starte KommasKorrektus neu und gib sein Kennwort ein."
+            : "Melde die Desktop-App zuerst bei der Website an (Einstellungen › Website).");
     }
 
     private static BusinessException Unreachable(Exception exception) => exception is WebException web
