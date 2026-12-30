@@ -84,7 +84,8 @@ jobs:
           KOMMASKORREKTUS_TEST_DB: Host=localhost;Port=5432;Database=kommaskorrektus_test;Username=postgres;Password=kommaskorrektus
           KOMMASKORREKTUS_TEST_SMB: localhost;share=backups;user=backup;password=backup-secret
         # The GitHubActions logger shows every failed test as an annotation of the run (and in the summary of a pull request).
-        run: dotnet test KommasKorrektus.slnx -c Release --no-build --verbosity normal --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test KommasKorrektus.slnx -c Release --no-build --verbosity normal --logger GitHubActions --blame-hang-timeout 8m
 
       - name: Resolve version string
         id: appver
