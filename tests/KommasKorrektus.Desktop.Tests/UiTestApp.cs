@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -30,6 +31,7 @@ public static class UiTestApp
         AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .WithLoop()
             .AfterPlatformServicesSetup(_ => SynchronizationContext.SetSynchronizationContext(null)) // never the one of a test before
             .AfterSetup(_ =>
             {
@@ -37,6 +39,40 @@ public static class UiTestApp
                 Windows.Clear();
                 Dispatcher.UIThread.UnhandledException += OnUnhandledException;
             });
+
+    /// <summary>
+    /// What a test before left running in the background may ask for the UI thread just while Avalonia sets up the next app. Until that one has a platform, the
+    /// answer is a dispatcher without a loop, and the whole test has it: no timer fires, and what waits fails (PlatformNotSupportedException). So a platform on
+    /// such a dispatcher is thrown away, with all that already held on to it, and set up anew.
+    /// </summary>
+    private static AppBuilder WithLoop(this AppBuilder builder)
+    {
+        var setUp = builder.WindowingSubsystemInitializer!;
+        return builder.UseWindowingSubsystem(() =>
+        {
+            for (var attempt = 0; attempt < 100; attempt++) // the second one does it, unless something asks without a break
+            {
+                var scope = EnterScope(null);
+                setUp();
+                if (Dispatcher.UIThread.SupportsRunLoops)
+                {
+                    return;
+                }
+
+                scope.Dispose();
+                ResetBeforeUnitTests(null);
+            }
+
+            throw new InvalidOperationException("Something asks for the UI thread without a break while the app of a test is set up");
+        }, builder.WindowingSubsystemName!);
+    }
+
+    // Avalonia.Headless does the same before every test; there is no public way to it.
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod)]
+    private static extern IDisposable EnterScope(AvaloniaLocator? locator);
+
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod)]
+    private static extern void ResetBeforeUnitTests(Dispatcher? dispatcher);
 
     /// <summary>
     /// While the test runs an error comes out of the pump and fails it, as ever. A dispatcher that is taken down has no loop any more: what fails then had no

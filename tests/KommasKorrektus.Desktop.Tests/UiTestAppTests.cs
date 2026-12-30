@@ -92,4 +92,49 @@ public sealed class UiTestAppTests
 
         Assert.Equal(1, closed);
     }
+
+    [Fact]
+    public async Task Work_that_asks_for_the_UI_thread_while_an_app_is_set_up_leaves_it_its_loop()
+    {
+        using var data = new TestData(); // the app of the UI test before is down
+        var session = HeadlessUnitTestSession.StartNew(typeof(DisturbedApp));
+        try
+        {
+            var (fired, isDrawn) = await session.Dispatch(() =>
+            {
+                var window = new Window { Width = 300, Height = 200, Content = new TextBlock { Text = "disturbed" } };
+                window.Show();
+                var ticks = 0;
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+                timer.Tick += (_, _) => ticks++;
+                timer.Start();
+                WaitUntil(window, () => ticks > 0 && window.GetLastRenderedFrame() is not null);
+                timer.Stop();
+                var picture = window.GetLastRenderedFrame();
+                window.Close();
+                return (ticks, picture is not null);
+            }, CancellationToken.None);
+            Assert.True(fired > 0, "no timer fired");
+            Assert.True(isDrawn, "nothing was drawn");
+        }
+        finally
+        {
+            await Task.Run(session.Dispose); // on its own thread it would wait for itself
+        }
+    }
+
+    /// <summary>The app of the tests, but something in the background asks for the UI thread before it has a platform.</summary>
+    private static class DisturbedApp
+    {
+        public static AppBuilder BuildAvaloniaApp()
+        {
+            var builder = UiTestApp.BuildAvaloniaApp();
+            var skia = builder.RenderingSubsystemInitializer!;
+            return builder.UseRenderingSubsystem(() =>
+            {
+                Task.Run(() => Dispatcher.UIThread.Post(() => { })).Wait();
+                skia();
+            });
+        }
+    }
 }
