@@ -16,6 +16,7 @@ internal sealed class TestData : IDisposable
 {
     public TestData()
     {
+        UiTestApp.BeginTest();
         Folder = Path.Combine(Path.GetTempPath(), "kommaskorrektus-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Folder);
         KkStore.Close();
@@ -39,6 +40,18 @@ internal sealed class TestData : IDisposable
     public List<(string Action, string Path)> Actions { get; } = [];
 
     public void Dispose()
+    {
+        try
+        {
+            UiTestApp.CloseWindows();
+        }
+        finally
+        {
+            Restore();
+        }
+    }
+
+    private void Restore()
     {
         SyncService.Stop();
         WebSyncService.Stop();
