@@ -156,9 +156,9 @@ public sealed class UiTests
         // a change: marked against version 1, saved with Ctrl+S into version 2 (in work)
         var text = editor.Editor.Editor.Document;
         text.Insert(text.GetLineByNumber(1).Offset + 9, "laut ");
+        Assert.True(editor.IsDirty); // before the wait: the editor saves by itself after 2 seconds, and a busy computer can need longer than that
         WaitUntil(window, () => editor.Changes.ItemCount == 1, () => EditorState(editor, data));
         Assert.Equal(1, editor.Changes.ItemCount);
-        Assert.True(editor.IsDirty);
         editor.Editor.FocusText();
         window.KeyPressQwerty(PhysicalKey.S, CommandModifier);
         Settle(window);
