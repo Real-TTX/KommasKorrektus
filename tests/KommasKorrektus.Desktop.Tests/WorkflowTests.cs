@@ -4,11 +4,12 @@ namespace KommasKorrektus.Desktop.Tests;
 
 /// <summary>
 /// Who may write in the workflow that builds and publishes KommasKorrektus: installed versions take their update from its releases without asking, so no step that runs a
-/// package, a build target or a test may hold a token that replaces them.
+/// package, a build target or a test may hold a token that replaces them. And how long its tests may take.
 /// </summary>
 public sealed class WorkflowTests
 {
-    private static readonly string Workflow = Read();
+    private static readonly string Folder = FindFolder();
+    private static readonly string Workflow = Read(Path.Combine(Folder, "desktop.yml"));
 
     /// <summary>What stands above the jobs holds for all of them.</summary>
     private static readonly string Top = Workflow[..Workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)];
@@ -32,14 +33,30 @@ public sealed class WorkflowTests
         Assert.All(checkouts, step => Assert.Contains("persist-credentials: false", step));
     }
 
-    /// <summary>The file in the repository above the test run, with LF line ends whatever git made of them.</summary>
-    private static string Read()
+    /// <summary>A test that hangs is named and ends its step (GitHub itself ends a job only after six hours). This holds for every workflow that runs tests.</summary>
+    [Fact]
+    public void Every_test_run_has_a_time_limit()
+    {
+        var steps = Directory.GetFiles(Folder, "*.yml").SelectMany(file => Regex.Split(Read(file), @"\n      - ")).Where(step => step.Contains("dotnet test ", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(steps);
+        Assert.All(steps, step =>
+        {
+            Assert.Matches(@"\n        timeout-minutes: [1-9]\d?\n", step); // the step
+            Assert.DoesNotMatch(@"dotnet test (?![^\n]* --blame-hang-timeout [1-9]\d?m\b)", step); // a single test: it is named, and the step ends before its own limit
+        });
+    }
+
+    /// <summary>A workflow with LF line ends, whatever git made of them.</summary>
+    private static string Read(string file) => File.ReadAllText(file).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    /// <summary>The workflows in the repository above the test run.</summary>
+    private static string FindFolder()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
             if (File.Exists(Path.Combine(folder.FullName, "KommasKorrektus.Desktop.slnx")))
             {
-                return File.ReadAllText(Path.Combine(folder.FullName, ".github", "workflows", "desktop.yml")).Replace("\r\n", "\n", StringComparison.Ordinal);
+                return Path.Combine(folder.FullName, ".github", "workflows");
             }
         }
 

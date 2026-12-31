@@ -124,7 +124,8 @@ jobs:
       # Business layer, sync against an in-memory cloud and the UI rendered headless (the snapshots of every window too).
       # KOMMASKORREKTUS_SCREENSHOTS keeps the pictures of the UI tests as an artifact.
       - name: Test
-        run: dotnet test tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj -c Release --no-build --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj -c Release --no-build --logger GitHubActions --blame-hang-timeout 8m
         env:
           KOMMASKORREKTUS_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
@@ -185,7 +186,8 @@ jobs:
 
       # The same tests as on Windows, here with the macOS defaults (Cmd keys, Keychain, LaunchAgent).
       - name: Test
-        run: dotnet test tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj -c Release --no-build --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj -c Release --no-build --logger GitHubActions --blame-hang-timeout 8m
         env:
           KOMMASKORREKTUS_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
@@ -232,7 +234,8 @@ jobs:
 
       # The same tests as on Windows, here on Linux.
       - name: Test
-        run: dotnet test tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj -c Release --no-build --logger GitHubActions
+        timeout-minutes: 25
+        run: dotnet test tests/KommasKorrektus.Desktop.Tests/KommasKorrektus.Desktop.Tests.csproj -c Release --no-build --logger GitHubActions --blame-hang-timeout 8m
         env:
           KOMMASKORREKTUS_SCREENSHOTS: ${{ github.workspace }}/screenshots
 

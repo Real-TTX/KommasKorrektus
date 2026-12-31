@@ -161,16 +161,19 @@ node ../MatCloud/tools/contract-copy.js src/KommasKorrektus.Desktop.Core   # the
   and the search for a face that has it made the first editor so slow that the macOS tests timed out; the margin bars start below it. **Vergleichen** (`EditorPage.SetBeside`,
   Alt+V) is a second, read-only `ManuscriptEditor` with the version before (`SetOldSide`); the two scroll together by
   `EditorPage.PairedParagraph` (by where paragraphs start), the side under the pointer leads.
-- **Gotcha**: a `DispatcherTimer` ticks only in the dispatcher's own loop, which the headless tests never run (`Settle` calls `RunJobs`):
-  the editor's analysis after typing is a `Task.Delay` that comes back through the queue (`EditorPage.AnalyzeAfterTypingAsync`), not a
-  timer. With a timer the tests got the marks only through an unrelated event a second later on Windows – and on macOS not at all.
-  `WaitUntil` fails where it waits, with the editor's state and log (`EditorState`).
+- **UI tests** (`[AvaloniaFact]`) run on the UI thread, so the app goes on only when the test lets it: through `Settle` and `RunFor` of
+  `UiLoop` (`using static KommasKorrektus.Desktop.Tests.UiLoop;`), never through a pump of their own. `Dispatcher.RunJobs` looks at the
+  timers only after a job it ran: in a window at rest no `DispatcherTimer` fired (with one for the analysis after typing the marks came
+  only through an unrelated event a second later on Windows, on macOS not at all). `WaitUntil` of `UiTests` fails where it waits, with
+  the editor's state and log (`EditorState`). `TestData` begins and ends every test: it waits until the app of the UI test before is
+  gone, and closes the windows a test left (`UiTestApp`; `UiTestAppTests` holds both). Every step that runs tests has
+  `timeout-minutes` and `--blame-hang-timeout` (`WorkflowTests`): a test that hangs is named and ends the job.
 - **The main window starts where it was** (`MainWindow`: `MatWindow.RestorePlacement` of MatDesktop 0.4): wholly on the screens connected
   now at its place; wholly or partly off them (a screen unplugged) in its default size centred on the primary screen; maximised or full
   screen again on the screen where it was (else the primary one) with normal bounds that fit. `AppSettings` `WindowX` / `WindowY` /
   `WindowWidth` / `WindowHeight` (the normal size, also while maximised) / `WindowMode` (Normal | Maximized | FullScreen, anything else is
-  Normal) are written only by `SettingsService.Remember` from `PlacementChanged`; tests call `CapturePlacement()` (its 600 ms timer is a
-  `DispatcherTimer`, see above).
+  Normal) are written only by `SettingsService.Remember` from `PlacementChanged`; tests call `CapturePlacement()` instead of waiting
+  600 ms for its timer.
 - **"Anwendung ins Tray minimieren"** (`AppSettings.MinimizeToTray`, **off** by default: an editing studio is closed when the work is
   done; `installer.json` `minimizeToTray`, `--minimize-to-tray=yes|no` for `--quiet` / `--update` / `--configure` – MatLauncher asks
   it and passes it –, the setup's switch `tray`, Einstellungen › Allgemein). `TrayBehavior` (UI project) holds the words and applies it:

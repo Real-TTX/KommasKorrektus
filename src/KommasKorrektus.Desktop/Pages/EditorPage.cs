@@ -844,9 +844,7 @@ public sealed class EditorPage : UserControl, IWorkPage
     private void Analyze() => _ = AnalyzeAsync();
 
     /// <summary>
-    /// The analysis a moment after the last keystroke: only when nothing was typed meanwhile and nothing else analysed this text already. A delay that
-    /// comes back through the dispatcher's queue, not a DispatcherTimer – such a timer ticks only in the dispatcher's own loop, which a headless test
-    /// never runs while it waits, so on macOS the marks of a typed change never came there.
+    /// The analysis a moment after the last keystroke: only when nothing was typed meanwhile and nothing else analysed this text already.
     /// </summary>
     private async Task AnalyzeAfterTypingAsync(int version)
     {

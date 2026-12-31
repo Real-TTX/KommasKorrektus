@@ -3,26 +3,15 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Threading;
 using MatDesktop;
 using KommasKorrektus.Desktop.Controls;
 using KommasKorrektus.Desktop.Core.Business;
 using KommasKorrektus.Desktop.Core.Infrastructure;
 using KommasKorrektus.Desktop.Core.Models;
 using KommasKorrektus.Desktop.Pages;
-
-[assembly: AvaloniaTestApplication(typeof(KommasKorrektus.Desktop.Tests.UiTestApp))]
+using static KommasKorrektus.Desktop.Tests.UiLoop;
 
 namespace KommasKorrektus.Desktop.Tests;
-
-/// <summary>The real app (App.axaml, themes, pages) rendered headless with Skia: real pixels, no screen needed.</summary>
-public static class UiTestApp
-{
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
-            .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
-}
 
 /// <summary>
 /// The main window driven like a user would (the projects, the forms, the sections and their keys) and screenshots of every page in light and dark
@@ -167,9 +156,9 @@ public sealed class UiTests
         // a change: marked against version 1, saved with Ctrl+S into version 2 (in work)
         var text = editor.Editor.Editor.Document;
         text.Insert(text.GetLineByNumber(1).Offset + 9, "laut ");
+        Assert.True(editor.IsDirty); // before the wait: the editor saves by itself after 2 seconds, and a busy computer can need longer than that
         WaitUntil(window, () => editor.Changes.ItemCount == 1, () => EditorState(editor, data));
         Assert.Equal(1, editor.Changes.ItemCount);
-        Assert.True(editor.IsDirty);
         editor.Editor.FocusText();
         window.KeyPressQwerty(PhysicalKey.S, CommandModifier);
         Settle(window);
@@ -613,8 +602,7 @@ public sealed class UiTests
 
     /// <summary>
     /// Runs the dispatcher until the condition holds (background work), at most fifteen seconds (the first editor of a run on a slow runner) – then the
-    /// test fails HERE, with what <paramref name="state"/> tells, instead of at a later check that only says "empty". A DispatcherTimer never ticks in
-    /// this loop (only the dispatcher's own loop fires timers); what a test waits for must come back through the queue.
+    /// test fails HERE, with what <paramref name="state"/> tells, instead of at a later check that only says "empty".
     /// </summary>
     private static void WaitUntil(Window window, Func<bool> condition, Func<string>? state = null)
     {
@@ -637,19 +625,6 @@ public sealed class UiTests
         var logs = Directory.GetFiles(data.Folder, "*.log", SearchOption.AllDirectories).Select(File.ReadAllText);
         return $"Text version {Field("_textVersion")}, analysed {Field("_analyzedVersion")}, changes {editor.Changes.ItemCount}, findings {editor.Findings.ItemCount}, " +
                $"paragraphs [{string.Join(" | ", editor.Editor.Paragraphs)}]\nLog:\n{string.Join("\n", logs)}";
-    }
-
-    private static void Settle(Window window, bool waitLonger = false)
-    {
-        for (var round = 0; round < (waitLonger ? 30 : 8); round++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(waitLonger ? 30 : 15);
-        }
-
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
     }
 
     private static void Save(Window window, string name)
